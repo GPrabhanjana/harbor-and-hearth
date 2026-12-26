@@ -1,7 +1,5 @@
 import { RESOURCES, type Inventory, type PublicState, type Resource } from "./game.ts";
 
-export const CARD_FEEDBACK_MS = 1800;
-export const CARD_MOTION_MS = 1300;
 export const CARD_STAGGER_MS = 65;
 
 /** Resource-local identities keep unrelated cards mounted when a hand changes. */
@@ -38,3 +36,12 @@ export function tradeDraftState(game: PublicState, give: Inventory, receive: Inv
   return {counter, reason, canPost: !reason, tradingStage: stage};
 }
 
+
+/** Whether the cards chosen so far are a bank trade: one kind at its rate for one card. */
+export function bankDeal(give: Inventory, receive: Inventory, rates: Record<Resource, number>, bank: Inventory) {
+  const giving = RESOURCES.filter(r => give[r] > 0), getting = RESOURCES.filter(r => receive[r] > 0), [from] = giving, [to] = getting;
+  if (giving.length !== 1 || getting.length !== 1 || from === to || receive[to] !== 1) return {ready: false, hint: ""} as const;
+  if (give[from] !== rates[from]) return {ready: false, hint: `The bank takes ${rates[from]} for 1`} as const;
+  if (bank[to] < 1) return {ready: false, hint: "The bank has run out of that"} as const;
+  return {ready: true, hint: "", give: from, receive: to} as const;
+}

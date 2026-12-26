@@ -6,7 +6,7 @@ import {build} from "esbuild";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {applyAction,createRoom,createPlayer,publicState,validateSettings,RESOURCES,type Inventory} from "../lib/game.ts";
-import {handEntries,changeTradeQuantity,tradeDraftState,CARD_FEEDBACK_MS,CARD_MOTION_MS,CARD_STAGGER_MS} from "../lib/ui-state.ts";
+import {handEntries,changeTradeQuantity,tradeDraftState,bankDeal} from "../lib/ui-state.ts";
 
 const empty=():Inventory=>({lumber:0,brick:0,grain:0,wool:0,ore:0});
 function fixture(){
@@ -71,7 +71,16 @@ for(let i=0;i<600;i++){
   if(accepted)acceptedDrafts++;
 }
 assert(acceptedDrafts>100&&acceptedDrafts<500,"Exercise both accepted and rejected offers");
-assert(CARD_MOTION_MS+4*CARD_STAGGER_MS<CARD_FEEDBACK_MS,"All resource animations must finish before removal");
+// The Bank button must agree with the rules engine about what the bank accepts.
+let bankDeals=0;
+for(let i=0;i<500;i++){
+  const state=fixture(),give=empty(),receive=empty();state.players[0].resources.lumber=5;
+  give[RESOURCES[i%5]]=Math.floor(i/5)%5;receive[RESOURCES[Math.floor(i/25)%5]]=Math.floor(i/125);
+  const deal=bankDeal(give,receive,{lumber:4,brick:4,grain:4,wool:4,ore:4},state.bank);
+  if(!deal.ready)continue;
+  bankDeals++;assert.equal(give[deal.give],4);assert.equal(receive[deal.receive],1);
+}
+assert.equal(bankDeals,20,"Four of one kind for one of another, in every pairing");
 
 const source=readFileSync(resolve("app/game-client.tsx"),"utf8");
 for(const filler of ["No account needed","Your friends. Your table.","A table for your crew","Original island adventures.","GATHER · TRADE · BUILD","MotionControl","harbor-reduced-motion"]){
@@ -80,9 +89,8 @@ for(const filler of ["No account needed","Your friends. Your table.","A table fo
 assert(source.includes('href="https://gprabhanjana.netlify.app"'));
 assert(source.includes("current === draft"),"Sending chat must not delete a newer draft");
 assert(source.includes("game.log.at(-1)?.id"),"A capped log still updates with new events");
-const css=readFileSync(resolve("app/card-feedback.css"),"utf8")+readFileSync(resolve("app/review-polish.css"),"utf8");
-assert(css.includes("var(--feedback-duration,1800ms)")&&css.includes("var(--card-motion-duration,1300ms)"));
-assert(!css.includes(".card-feedback{animation-duration:1.6s}"));
+const css=["globals","table","card-feedback","title-screen","review-polish","lobby","mobile"].map(name=>readFileSync(resolve("app/"+name+".css"),"utf8")).join("\n");
+for(const loop of ["water-drift","boat-float","target-glow","dice-ready"])assert(!css.includes(loop),"Idle looping animation is back: "+loop);
 assert(readFileSync(resolve("app/table.css"),"utf8").includes("@media(prefers-reduced-motion:reduce)"));
 assert(!readFileSync(resolve("index.html"),"utf8").includes("Gather. Trade. Build."));
 
@@ -94,6 +102,10 @@ try{
   const ui=await import(pathToFileURL(compiled).href);
   const noop=()=>{}, game=ui.makePreview(),me=game.players.find((p:any)=>p.id===game.me);
   const table=renderToStaticMarkup(createElement(ui.GameTable,{game,act:async()=>true,busy:false,clearError:noop,leave:noop,preview:true}));
+  for(const text of ['class="table-hand"','aria-label="Bank"','aria-label="Actions"','role="status"><b>Your turn'])assert(table.includes(text),text);
+  assert.equal((table.match(/class="turn-button/g)||[]).length,1,"One button rolls and ends the turn");
+  assert(table.indexOf('data-player="ravi"')<table.indexOf('data-player="maya"'),"Your own panel comes last, next to your hand");
+  assert(table.includes("Progress card, unavailable")===false&&table.includes('aria-label="Settlement, unavailable: '),"Faded buttons say why");
   assert(table.includes('aria-label="Game menu"')&&table.includes('aria-label="How to play"'));
   const home=renderToStaticMarkup(createElement(ui.Landing,{screen:"home",settings:game.settings,setScreen:noop,error:""}));
   assert(home.includes("Built by")&&home.includes("gprabhanjana.netlify.app"));
@@ -115,11 +127,11 @@ try{
   const hand=renderToStaticMarkup(createElement(ui.ResourceHand,{resources:{lumber:20,brick:20,grain:20,wool:20,ore:20},onTrade:noop}));
   assert.equal((hand.match(/class="hand-card"/g)||[]).length,5,"Large hands form five resource stacks");
   assert(hand.includes("100 resource cards"));
-  const tradeProps={game,me,give:"lumber",receive:"ore",setGive:noop,setReceive:noop,offerGive:give,offerReceive:receive,setOfferGive:noop,setOfferReceive:noop,tab:"players",setTab:noop,counterOfferId:null,act:async()=>true,busy:true,close:noop};
+  const tradeProps={game,me,offerGive:give,offerReceive:receive,setOfferGive:noop,setOfferReceive:noop,counterOfferId:null,act:async()=>true,busy:true,close:noop};
   const trade=renderToStaticMarkup(createElement(ui.TradePanel,tradeProps));
   assert(trade.includes('class="trade-grid" disabled=""'),"Pending exchanges lock quantity inputs");
-  assert(trade.includes('aria-label="Trade partner"')&&trade.includes("Post offer"));
-  const harbor=renderToStaticMarkup(createElement(ui.TradePanel,{...tradeProps,tab:"harbor"}));
-  assert(harbor.includes("Exchange")&&!harbor.includes("Post offer"));
+  assert(trade.includes("Offer to players")&&trade.includes("Bank")&&trade.indexOf("You get")<trade.indexOf("You give"));
+  const counter=renderToStaticMarkup(createElement(ui.TradePanel,{...tradeProps,counterOfferId:game.offers[0].id}));
+  assert(counter.includes("Send counteroffer")&&!counter.includes(">Bank<"),"The bank cannot answer a counteroffer");
 }finally{try{unlinkSync(compiled);}catch{}}
-console.log("UI review passed: 600 client/server draft comparisons, stable hands, motion timing, rendered guide/landing/trade checks.");
+console.log("UI review passed: 600 client/server draft comparisons, stable hands, bank trades, rendered guide/landing/trade checks.");

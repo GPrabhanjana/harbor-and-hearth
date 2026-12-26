@@ -111,6 +111,8 @@ function updateAwards(state: GameState) {
   }
 }
 export function score(state: GameState, id: string) { return state.buildings.filter(b => b.owner === id).reduce((n, b) => n + (b.kind === "city" ? 2 : 1), 0) + player(state, id).victoryCards + (state.longestRoadOwner === id ? 2 : 0) + (state.largestArmyOwner === id ? 2 : 0); }
+/** Length of a player's longest unbroken route, for display. */
+export function roadLength(state: GameState | PublicState, id: string) { return longestRoad(state as GameState, id); }
 function longestRoad(state: GameState, owner: string) { const owned = state.roads.filter(r => r.owner === owner); let best = 0; const walk = (vid: string, used: Set<string>): number => { const blocked = buildingAt(state, vid); best = Math.max(best, used.size); if (used.size && blocked && blocked.owner !== owner) return best; for (const eid of vertex(state, vid).edges) if (!used.has(eid) && owned.some(r => r.edge === eid)) { const e = edge(state, eid), next = e.a === vid ? e.b : e.a, n = new Set(used); n.add(eid); walk(next, n); } return best; }; for (const r of owned) { const e = edge(state, r.edge); walk(e.a, new Set()); walk(e.b, new Set()); } return best; }
 function ensureAction(state: GameState, actor: string) { assertTurn(state, actor); if (state.stage !== "action") throw new Error("Roll the dice first"); if (state.mustMoveRobber) throw new Error("Move the raider first"); }
 

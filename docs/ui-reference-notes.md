@@ -1,33 +1,40 @@
 # Interface reference notes
-Current map selection and balance details are in [map-design.md](map-design.md). The former 7-tile Cove has been replaced; references below describe earlier review stages.
 
-## Title screen and stable card hover
+Map selection and balance details are in [map-design.md](map-design.md).
 
-The landing page is now an illustrated game title screen with three direct entry points: Host, Join, and Practice. The direct-to-play navigation follows the room/practice entry points described by Colonist (https://blog.colonist.io/colonist-101-how-to-play/), without copying its artwork or layout. The existing local island illustration is reused; promotional headings, testimonials and feature rows are removed. Create/join dialogs support Enter submission, Escape, and contained keyboard focus.
+Rule for interface changes: look up how established games do it first, then decide. This page records what was found and what it led to.
 
-Hand buttons now remain stationary. Only a pointer-transparent inner artwork layer lifts and rotates; raising a card no longer moves its hit rectangle or lets overlapping artwork steal hover from a neighboring card. Mouse lift is restricted to fine pointers, with equivalent keyboard focus treatment and reduced-motion support. Browser interaction verification is still required because the desktop browser helper failed to initialize.
+## Table layout
 
-Free founding settlements are now inland-only, at intersections of three land tiles; this includes both passes of the snake setup. Paid coastal settlements remain legal afterward and still unlock harbors. Shared validation keeps the UI highlights and server in sync. Setup capacity checks block undersized islands and placement choices that would strand later players. The 7-tile Cove remains usable in practice, but cannot fit two inland starting settlements per player. The rare edge-yield distribution is still awaiting clarification about changes to the number-token mix.
+| Decision | Precedent |
+| --- | --- |
+| Hand bottom left, stacked by resource with a count badge | Colonist |
+| Large square actions bottom right, turn button last | Colonist, CATAN Universe |
+| One button rolls the dice, then ends the turn | Local simplification of the same bottom-right position |
+| Turn banner directly above the actions, naming the next step | Colonist |
+| Bank, opponents and your own seat in the right column, log above | Colonist |
+| Portrait phone order: bank, players, board, turn banner, hand, actions | Colonist |
+| Wood table, parchment cards, cream number tokens with red 6 and 8 | CATAN Universe, the physical game |
+| Offers sit on the board's top right and never block play | Colonist ("Don't stop the game unless absolutely necessary") |
+| Trade: receive above give, bank rate on each given card, separate Bank and Players buttons | Colonist |
+| Unavailable buttons stay clickable and say what is missing | Local choice |
 
-The game and practice board now use the same GameTable component and controls.
+## Motion
 
-## Reference decisions
+Cards always travel from where they came from to where they go: tile to player, hand to bank, player to player, button to board. Flights last 320-560 ms and ease out. Tiles light up, and cards move, only after the dice settle. `lib/motion.ts` works out the moves from public information, so a stolen card stays face down to everyone not involved. Reduced-motion preferences replace flights with text.
 
-- Colonist's trade-system redesign: explicit Players / Harbor choice; rates attached to resources being given; give/get selection visible together. https://blog.colonist.io/improving-the-colonist-trade-system/
-- CATAN Universe 2.1 feedback: persistent offers, compact player frames, tooltips for symbols, restrained animation, and keeping chat and game log inside their own region. https://store.steampowered.com/news/posts/?appids=544730&enddate=1624349641&feed=steam_community_announcements
-- Board Game Arena CATAN: board-first play, visible public card counts and scores, and contextual turn actions. https://en.boardgamearena.com/gamepanel?game=catan
-- User's layout sketch: build rail on the left, map in the center, players/chat on the right, hand directly over the sea. On small windows the social rail is a toggleable drawer; trade selectors become full-width rows.
+## Sources
 
-## Local choices
+- Trade system: https://blog.colonist.io/improving-the-colonist-trade-system/
+- Portrait phones: https://blog.colonist.io/why-colonist-is-going-portrait-on-mobile/
+- Not interrupting play: https://blog.colonist.io/colonist-rush-development/
+- CATAN Universe: https://store.steampowered.com/app/544730/Catan_Universe/
+- Animation length: https://www.nngroup.com/articles/animation-duration/
+- Easing: https://web.dev/articles/choosing-the-right-easing
+- Highlights shown before the dice finish, reported as a bug: https://da.boardgamearena.com/bug?id=81141
 
-One replacement stylesheet (table.css) is loaded in place of the accumulated storybook overrides. The board occupies a flexible grid row; hand or trade composer occupies an intrinsic row so controls cannot overlap it. Piece and cost symbols use fixed dimensions. Color is reinforced by distinct resource shapes, labels in accessible names, and hover titles. Large hands group by resource; small hands fan out. Reduced-motion preferences remove decorative motion.
+No artwork was copied from the reference games. Terrain and pieces are original SVG and CSS; the dice are Kenney's.
 
-The existing locally bundled Kenney dice remain in use. Terrain illustrations are original code-native SVGs; no artwork was copied from the reference games.
+## Netlify badge
 
-## Practice board
-
-Practice now applies the same game actions as multiplayer: placements, harbor exchanges, offers, progress cards, rolling, and ending a turn update state. End turn switches to the next player's seat. The menu changes map shape/size or resets the table.
-
-## Verification
-
-Existing adversarial game tests cover maps, legal placement, ownership, harbor access, counteroffers, turn restrictions and hidden information. The source is type checked and the local route checked for a successful response. Visual browser QA must be repeated when the desktop browser-testing connection is available; it failed during this pass with a sandbox setup error.
+The free plan's badge is fixed to the bottom right and cannot be moved. `--badge-space` in `app/mobile.css` keeps controls clear of it.

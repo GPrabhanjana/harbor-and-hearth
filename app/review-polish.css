@@ -16,68 +16,59 @@
 .title-table-pieces{position:absolute;left:47%;bottom:13%;display:flex;align-items:flex-end;gap:12px;pointer-events:none;filter:drop-shadow(0 5px 2px #23493c55)}
 .title-table-pieces .kenney-die{width:38px;height:38px;transform:rotate(-15deg)}.title-table-pieces .kenney-die:nth-child(2){transform:translateY(10px) rotate(14deg)}
 .title-table-pieces .build-piece{width:45px;height:45px;color:#edb65b}.title-table-pieces .build-piece:last-child{color:#dd7458}
-.motion-control{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #cfddb777;border-radius:8px;background:#244c4b80;color:#f4edce;min-height:36px;padding:6px 10px;font-size:11px}
-.motion-control svg{height:16px;width:16px}.motion-control[aria-pressed=true]{background:#e2d3a2;color:#365345}
 .title-screen button:focus-visible,.title-screen a:focus-visible{outline:3px solid #fff6d7;outline-offset:5px}
-.connection-banner{position:fixed;z-index:200;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:9px;max-width:calc(100vw - 16px);width:max-content;background:#fff1cb;border:2px solid #9e7044;box-shadow:0 4px 16px #233f3550;border-radius:10px;padding:9px 12px;color:#594b31;font:600 12px/1.4 "Trebuchet MS",sans-serif;flex-wrap:wrap}
+.connection-banner{position:fixed;z-index:200;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:9px;max-width:calc(100vw - 16px);width:max-content;background:#fff3b8;border:2px solid var(--gold-dark);box-shadow:0 4px 0 var(--gold-dark);border-radius:10px;padding:9px 12px;color:#5a3a05;font:700 13px/1.4 var(--game-font);flex-wrap:wrap}
 .connection-banner button{border:1px solid #a59b73;border-radius:5px;padding:4px 8px;background:#fff8e5;min-height:30px}
 .connection-dot{width:8px;height:8px;background:#b97536;border-radius:50%;flex:none}
-.reconnect-screen{min-height:100dvh;background:#326f70;color:#fff0c3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center}.reconnect-screen>svg{width:54px;height:54px}.reconnect-screen h1{font:700 30px Georgia}.reconnect-screen .connection-banner{position:static;transform:none}
+.reconnect-screen{min-height:100dvh;background:radial-gradient(circle,#5cc4f2,#1577bf);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center}.reconnect-screen>svg{width:54px;height:54px}.reconnect-screen h1{font:900 30px var(--game-font)}.reconnect-screen .connection-banner{position:static;transform:none}
 .accessible-panel{position:fixed!important;z-index:110;top:50%;left:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 40px);margin:0!important;outline:none;animation:dialog-appear .18s ease-out}
 @keyframes dialog-appear{from{opacity:0}to{opacity:1}}
 .title-floating-cards .resource-card{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px;background:var(--resource);color:#fff4d1;border-radius:8px}
-.table-menu .motion-control{color:#385a46;background:#ece6cb;border-color:#c5c8a7}
 .panel-backdrop{z-index:109!important}
-.victim-options{display:flex;flex-direction:column;gap:10px}.victim-options>button{display:flex;align-items:center;gap:12px;width:100%;border:1px solid #bec6a4;border-radius:10px;background:#fff9e8;color:#365741;padding:12px;text-align:left}.victim-options b{flex:1}.victim-options svg{width:18px;height:18px}
-.private-points{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px;background:#f0e3b4;color:#67562e;border-radius:9px;margin-block:12px}.private-points small{width:100%;padding-left:29px}.private-points svg{width:20px;height:20px}
 @media(max-width:1000px){.title-table-pieces{left:35%;bottom:14%;gap:7px}.title-table-pieces .build-piece{width:34px;height:34px}.title-table-pieces .kenney-die{width:28px;height:28px}.title-floating-cards{left:10%;bottom:18%}}
 @media(max-width:600px){.title-screen{padding-top:76px}.title-topline{inset:15px 18px auto;font-size:10px}.title-topline>span{gap:5px}.title-topline .motion-control{font-size:10px;padding-inline:7px}.title-island{top:177px}.game-title{margin-bottom:155px}.title-floating-cards,.title-table-pieces{display:none}.title-actions{padding:18px;gap:17px}.title-crew{font-size:9px;gap:6px}.title-footer{position:static;display:none}.title-content{padding-bottom:16px}.title-screen .welcome-card{max-height:calc(100dvh - 24px)}}
 @media(max-height:650px) and (min-width:601px){.title-screen{padding-top:60px}.title-topline{top:12px}.title-actions{padding:16px;gap:12px}.menu-play{min-height:48px}.title-table-pieces,.title-floating-cards{display:none}.game-title h1{font-size:52px}.game-title{margin-bottom:18px}.menu-resume{min-height:48px;padding:8px}}
 
 /* Practical guide and stable interaction surfaces. */
 .table-menu.popover-menu{position:relative;inset:auto;max-height:var(--radix-popover-content-available-height);overflow-y:auto;z-index:60;outline:none}
-.table-menu.popover-menu button:focus-visible,.table-menu.popover-menu select:focus-visible{outline:2px solid #997429;outline-offset:1px}
+.table-menu.popover-menu button:focus-visible,.table-menu.popover-menu select:focus-visible{outline:2px solid var(--gold-dark);outline-offset:1px}
 .title-footer{justify-content:center;font-size:11px;color:#e0e8cd}
 .title-footer a{color:inherit;text-decoration:underline;text-underline-offset:3px;padding-block:8px}
 .title-footer span:last-child{display:block}
 .title-screen{padding-top:40px}
-.trade-grid{border:0;padding:0;margin:0;min-inline-size:0}
 .accessible-panel{display:flex;flex-direction:column}
 .accessible-panel>header{flex-shrink:0}
 .accessible-panel .panel-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .guide-panel{width:min(680px,calc(100vw - 24px))}
 .guide-panel .panel-body{padding:20px;scrollbar-gutter:stable}
-.guide-goal{display:flex;align-items:center;gap:9px;color:#385c47;margin-bottom:16px;flex-wrap:wrap}
-.guide-goal>svg{width:21px;height:21px;color:#997429}
-.guide-goal strong{font-size:16px}.guide-goal>span{margin-left:auto;color:#65745c;font-size:12px}
+.guide-goal{display:flex;align-items:center;gap:9px;color:var(--ink);margin-bottom:16px;flex-wrap:wrap}
+.guide-goal>svg{width:21px;height:21px;color:var(--gold-dark)}
+.guide-goal strong{font-size:16px}.guide-goal>span{margin-left:auto;color:var(--ink-soft);font-size:12px}
 .guide-costs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.guide-costs>div{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 5px;background:#f0ead5;border:1px solid #d5cfb8;border-radius:10px;color:#365944;min-width:0}
+.guide-costs>div{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 5px;background:#fff6dc;border:1px solid #d9bf8b;border-radius:10px;color:var(--ink);min-width:0}
 .guide-costs b{font-size:12px}.guide-piece{display:grid;place-items:center;height:35px}
-.guide-piece svg{width:32px;height:32px}.guide-costs .build-cost{min-height:23px;justify-content:center;gap:4px}
-.guide-costs .build-cost i{min-width:16px}.guide-costs .resource-glyph{width:17px;height:21px}
-.guide-resources{display:flex;justify-content:center;flex-wrap:wrap;gap:10px 16px;padding:16px 0;color:#405d48}
-.guide-resources>span{display:flex;align-items:center;gap:5px;font-size:11px}
-.guide-resources .resource-glyph{width:19px;height:22px;color:var(--resource)}
-.guide-topics{border:1px solid #d7d2bf;border-radius:12px;overflow:hidden}
-.guide-topics details+details{border-top:1px solid #d7d2bf}
-.guide-topics summary{display:flex;align-items:center;gap:10px;list-style:none;padding:15px 13px;color:#365944;font-size:13px;font-weight:700;cursor:pointer;min-height:48px}
+.guide-piece svg{width:32px;height:32px}.guide-costs .build-cost{flex-wrap:wrap}
+
+.guide-resources{display:flex;justify-content:center;flex-wrap:wrap;gap:10px 16px;padding:16px 0;color:var(--ink)}
+.guide-resources>span{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700}
+.guide-resources .resource-glyph{width:22px;height:24px;color:var(--resource-2)}
+.guide-topics{border:1px solid #d9bf8b;border-radius:12px;overflow:hidden}
+.guide-topics details+details{border-top:1px solid #d9bf8b}
+.guide-topics summary{display:flex;align-items:center;gap:10px;list-style:none;padding:15px 13px;color:var(--ink);font-size:13px;font-weight:700;cursor:pointer;min-height:48px}
 .guide-topics summary::-webkit-details-marker{display:none}
 .guide-topics summary>svg{width:18px;height:18px;flex:none}
 .guide-topics summary>svg:last-child{margin-left:auto;transition:transform .16s}
-.guide-topics details[open]>summary{background:#f1ecd9}
+.guide-topics details[open]>summary{background:var(--parchment-2)}
 .guide-topics details[open]>summary>svg:last-child{transform:rotate(90deg)}
-.guide-topics summary:hover{background:#eee9d5}
-.guide-topics summary:focus-visible{outline:3px solid #a48137;outline-offset:-4px}
-.guide-topic-body{padding:0 16px 13px;color:#405844;font:13px/1.65 "Trebuchet MS",sans-serif}
+.guide-topics summary:hover{background:var(--parchment-2)}
+.guide-topics summary:focus-visible{outline:3px solid var(--blue-dark);outline-offset:-4px}
+.guide-topic-body{padding:0 16px 13px;color:var(--ink);font:13px/1.65 var(--game-font)}
 .guide-topic-body p{margin:12px 0 0}.guide-topic-body ol{padding-left:20px;margin:12px 0 0}
 .guide-topic-body li+li{margin-top:8px}.guide-topic-body dl{margin:12px 0 0}
 .guide-topic-body dt{font-weight:700;margin-top:12px}.guide-topic-body dd{margin:3px 0 0}
 .guide-rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
-.guide-rates span{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;border-radius:8px;background:#eee7d0;padding:8px;font-size:11px}
-.guide-rates b{font-size:19px;color:#41694e}
-.stacked .hand-card{width:min(18%,90px);min-width:0}
-.hand-card{touch-action:manipulation}
-@media(hover:none){.mini-resource-card:hover:not(:disabled){transform:none}}
+.guide-rates span{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;border-radius:8px;background:#fff6dc;padding:8px;font-size:11px}
+.guide-rates b{font-size:19px;color:var(--blue-dark)}
 @media(max-width:600px){
  .title-screen{padding-top:28px;padding-bottom:65px;flex-direction:column}
  .title-island{top:140px}
