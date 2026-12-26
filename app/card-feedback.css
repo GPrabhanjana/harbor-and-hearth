@@ -1,0 +1,91 @@
+/* Card movement is feedback, never a control-blocking delay. */
+.card-delta.progress-change {--resource:#827299}
+.card-delta.progress-change>svg {width:24px;height:24px}
+.discard-owner {display:block;margin-bottom:4px;color:#7a836b;font-size:10px}
+.hand-total {flex-direction:column;gap:1px;min-width:36px;white-space:nowrap;outline-offset:4px}
+.hand-total small {font-size:10px;font-weight:400;opacity:.8}
+.hand-total.at-risk {color:#ffe2a5}
+.hand-total.at-risk svg {stroke:#ffd276}
+.hand-total:focus-visible {outline:2px solid #f4cf86;border-radius:5px}
+.player-discarding {display:flex;gap:4px;align-items:center;color:#9b633c;font-size:10px;margin-top:5px}
+.player-discarding svg {width:12px;height:12px}
+.card-feedback {position:absolute;z-index:12;bottom:10px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;width:max-content;max-width:95%;animation:feedback-fade var(--feedback-duration,1800ms) both}
+.card-feedback-label {font-size:11px;font-weight:700;letter-spacing:.02em;background:#fff6df;color:#36584c;border:1px solid #38594a5c;border-radius:20px;padding:5px 12px;box-shadow:0 2px 6px #25473c30}
+.card-feedback-row {display:flex;gap:7px;justify-content:center}
+.card-delta,.discard-flying-card {width:43px;height:62px;display:flex;align-items:center;justify-content:center;gap:5px;flex-direction:column;border:1.5px solid #294640;border-radius:7px;background:var(--resource);color:#fff8e7;box-shadow:0 3px 0 #29464066;position:relative}
+.card-delta .resource-glyph {width:24px;height:24px}
+.card-delta b {font-size:13px;line-height:1}
+.card-delta.gained {animation:card-arrive var(--card-motion-duration,1300ms) cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--delay)}
+.card-delta.spent {animation:card-depart var(--card-motion-duration,1300ms) cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--delay)}
+@keyframes card-arrive {0%{opacity:0;transform:translateY(-45px) rotate(-10deg) scale(.75)}20%,70%{opacity:1;transform:translateY(0) rotate(0) scale(1)}100%{opacity:0;transform:translateY(45px) scale(.85)}}
+@keyframes card-depart {0%{opacity:0;transform:translateY(45px) rotate(10deg) scale(.85)}20%,70%{opacity:1;transform:translateY(0) rotate(0) scale(1)}100%{opacity:0;transform:translateY(-50px) scale(.65)}}
+@keyframes feedback-fade {0%{opacity:0}12%,85%{opacity:1}100%{opacity:0}}
+.discard-backdrop {position:fixed;inset:0;z-index:85;background:#183e4699;backdrop-filter:blur(4px);display:grid;place-items:center;padding:20px}
+.discard-dialog {width:min(520px,100%);max-height:calc(100dvh - 40px);overflow-y:auto;padding:26px;background:#fcf6e7;border:2px solid #466855;border-radius:22px;box-shadow:0 8px 0 #264b4877,0 20px 70px #163d4966;color:#294640;outline:none;animation:discard-open .2s ease-out}
+.discard-dialog header {display:flex;align-items:center;gap:14px}
+.discard-seven {width:48px;height:48px;flex:none;display:grid;place-items:center;border-radius:13px;background:#f1c878;border:2px solid #9c7444;font-size:27px;font-weight:900;box-shadow:0 3px 0 #c09d65}
+.discard-seven svg {width:26px}
+.discard-dialog h2 {font-size:21px;line-height:1.2;margin:0 0 5px}
+.discard-dialog p {font-size:11px;color:#7f836d;margin:0;line-height:1.5}
+.discard-destination {display:flex;justify-content:center;align-items:center;gap:6px;margin:22px 0 15px;color:#819078;font-size:11px}
+.discard-destination svg {width:22px;height:22px}
+.discard-cards {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px}
+.discard-choice {position:relative;min-width:0;transition:transform .18s}
+.discard-choice.selected {transform:translateY(-4px)}
+.discard-dialog .mini-resource-card {width:100%;height:94px;position:relative;border-radius:9px;border:2px solid #45644e;box-shadow:0 3px 0 #29464044}
+.discard-dialog .mini-resource-card:disabled {opacity:.6}
+.discard-dialog .selected .mini-resource-card {opacity:1;outline:2px solid #d5a047;outline-offset:2px}
+.discard-dialog .mini-resource-card .resource-glyph {width:35px;height:35px}
+.discard-dialog .held-count {font-size:12px;bottom:5px;right:6px}
+.discard-dialog .quantity-stepper {grid-template-columns:1fr 20px 1fr;grid-template-rows:34px;height:34px;margin-top:10px;background:#ede6d3}
+.discard-dialog .quantity-stepper button {height:34px;min-height:0}
+.discard-dialog .quantity-stepper button,.discard-dialog .quantity-stepper output {grid-row:1}
+.discard-dialog .quantity-stepper button:first-child {grid-column:1}
+.discard-dialog .quantity-stepper output {grid-column:2;font-size:12px}
+.discard-dialog .quantity-stepper button:last-child {grid-column:3}
+.discard-dialog .quantity-stepper svg {width:13px;height:13px}
+.discard-dialog footer {display:flex;gap:22px;align-items:center;justify-content:space-between;margin-top:26px}
+.discard-dialog .primary {padding:10px 18px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font-size:13px;flex:none}
+.discard-dialog .primary svg {width:17px;height:17px}
+.discard-progress {flex:1;min-width:0}
+.discard-progress>span {font-size:18px;font-weight:700}
+.discard-progress small {font-size:12px;color:#818772}
+.discard-progress [role="progressbar"] {height:5px;border-radius:5px;background:#e1dbc6;margin-top:7px;overflow:hidden}
+.discard-progress i {height:100%;display:block;border-radius:5px;background:#698b60;transition:width .2s}
+.discard-dialog p.discard-error {margin-top:15px;color:#a4513f}
+.discard-flying-card {position:absolute;top:8px;left:calc(50% - 22px);z-index:3;animation:discard-return .75s ease-in both;animation-delay:var(--delay)}
+.returning .discard-choice.selected>.mini-resource-card {opacity:.25;outline:none}
+.returning .discard-destination {color:#3c7558;animation:supply-receive 1s ease-out}
+@keyframes discard-return {0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(-110px) rotate(-9deg) scale(.35)}}
+@keyframes supply-receive {50%{transform:scale(1.15)}}
+@keyframes discard-open {from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.harbor-marker {pointer-events:auto;outline:none;cursor:help}
+.harbor-hitbox {fill:transparent}
+.harbor:focus-within .harbor-node-ring,.harbor:hover .harbor-node-ring {stroke:#fff0af;stroke-width:3;fill:#678867}
+.harbor:focus-within .harbor-pier,.harbor:hover .harbor-pier {stroke:#fff0af;stroke-width:4;stroke-dasharray:none}
+.harbor:focus-within .harbor-badge {stroke:#ffc95c;stroke-width:3}
+.harbor.owned .harbor-badge {fill:#e6f1ce;stroke:#4c7f59;stroke-width:2}
+.harbor.owned .harbor-node-ring {stroke:#426e4c;fill:#d5e8ae}
+.ports .harbor-ratio {font-size:10px}
+@media(max-width:520px) {
+  .hand-total {display:flex;position:absolute;left:8px;top:3px;margin:0;flex-direction:row;font-size:10px;z-index:8;min-width:0}
+  .hand-total svg {width:12px;height:12px}.hand-total small {font-size:8px}
+  .discard-backdrop {padding:12px}
+  .discard-dialog {padding:18px 12px;border-radius:17px;max-height:calc(100dvh - 24px)}
+  .discard-dialog h2 {font-size:17px}.discard-dialog p {font-size:10px}
+  .discard-seven {width:39px;height:39px;font-size:22px}
+  .discard-cards {gap:8px}.discard-dialog .mini-resource-card {height:78px}
+  .discard-dialog .mini-resource-card .resource-glyph {width:28px;height:28px}
+  .discard-dialog .quantity-stepper {grid-template-columns:1fr 14px 1fr;grid-template-rows:40px;height:40px}
+  .discard-dialog .quantity-stepper button {height:40px;padding:1px}
+  .discard-dialog .quantity-stepper svg {width:11px;height:11px}
+  .discard-dialog footer {gap:12px;margin-top:20px}
+  .discard-dialog .primary {padding:10px 12px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .card-feedback {animation:none}
+  .card-delta.gained,.card-delta.spent,.discard-flying-card {animation:none}
+  .discard-flying-card {display:none}
+  .discard-choice,.discard-progress i {transition:none}
+  .discard-dialog,.returning .discard-destination {animation:none}
+}
