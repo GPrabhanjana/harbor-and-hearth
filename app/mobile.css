@@ -28,12 +28,12 @@
 .board-port-info>svg{flex:none;width:20px}.board-port-info span{min-width:0}
 .table-turn>span{min-width:0}.table-turn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:30vw}
 .table-player strong,.seat strong{overflow-wrap:anywhere}.seat>div:nth-child(2){min-width:0}
-.winner-card{max-width:calc(100vw - 24px);max-height:calc(var(--app-height,100dvh) - 24px);overflow:auto;overflow-wrap:anywhere}
+.winner-card{max-width:calc(100vw - 24px);max-height:calc(var(--sheet-height) - 24px);overflow:auto;overflow-wrap:anywhere}
 .trade-card-choice button,.quantity-stepper button{touch-action:manipulation}
 .mobile-sheet-backdrop{position:fixed;inset:0;z-index:90;background:#173b456b;backdrop-filter:blur(3px)}
 .mobile-social-sheet,.mobile-trade-sheet{position:fixed;z-index:91;outline:none;box-sizing:border-box;color:#294640;background:#fbf6e9;box-shadow:0 12px 50px #183c4555;overflow:hidden}
-.mobile-social-sheet{top:calc(var(--app-top,0px) + 8px);right:max(8px,env(safe-area-inset-right));width:min(420px,calc(100vw - 16px));height:calc(var(--app-height,100dvh) - 16px);border-radius:16px;border:1px solid #c9c9aa}
-.mobile-trade-sheet{top:calc(var(--app-top,0px) + var(--app-height,100dvh)/2);left:50%;transform:translate(-50%,-50%);width:min(760px,calc(100vw - 16px));max-height:calc(var(--app-height,100dvh) - 16px);border:1px solid #c9c9aa;border-radius:16px;overflow-y:auto;overscroll-behavior:contain}
+.mobile-social-sheet{top:calc(var(--app-top,0px) + 8px);right:max(8px,env(safe-area-inset-right));width:min(420px,calc(100vw - 16px));height:calc(var(--sheet-height) - 16px);border-radius:16px;border:1px solid #c9c9aa}
+.mobile-trade-sheet{top:calc(var(--app-top,0px) + var(--sheet-height)/2);left:50%;transform:translate(-50%,-50%);width:min(760px,calc(100vw - 16px));max-height:calc(var(--sheet-height) - 16px);border:1px solid #c9c9aa;border-radius:16px;overflow-y:auto;overscroll-behavior:contain}
 .mobile-trade-sheet .trade-workbench{border:0;border-radius:0;max-height:none;overflow:visible;animation:dialog-appear .16s ease-out}
 .mobile-trade-sheet .trade-heading b{display:inline}
 .mobile-trade-sheet .trade-bottom{position:sticky;bottom:-14px;z-index:3;background:#faf5e6;padding-block:12px;margin-bottom:-14px;border-top:1px solid #d3d7bb}
@@ -67,9 +67,9 @@
 .mobile-social-sheet .table-player{padding:10px}.mobile-social-sheet .player-info strong{font-size:13px}
 .mobile-social-sheet .players-heading{min-height:52px;flex-shrink:0}
 .mobile-social-sheet .table-compose{flex-shrink:0;margin-bottom:max(8px,env(safe-area-inset-bottom))}
-.accessible-panel{top:calc(var(--app-top,0px) + var(--app-height,100dvh)/2);max-height:calc(var(--app-height,100dvh) - 24px)}
-.accessible-panel .panel-body{max-height:calc(var(--app-height,100dvh) - 90px)}
-.discard-backdrop{top:var(--app-top,0px);height:var(--app-height,100dvh);bottom:auto;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.accessible-panel{top:calc(var(--app-top,0px) + var(--sheet-height)/2);max-height:calc(var(--sheet-height) - 24px)}
+.accessible-panel .panel-body{max-height:calc(var(--sheet-height) - 90px)}
+.discard-backdrop{top:var(--app-top,0px);height:var(--sheet-height);bottom:auto;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 .discard-dialog{max-height:100%;overscroll-behavior:contain;display:flex;flex-direction:column}
 .discard-dialog>header,.discard-dialog>.discard-destination,.discard-dialog>footer{flex-shrink:0}
 .discard-dialog .discard-cards{overflow-y:auto;min-height:0;padding:4px}
@@ -159,7 +159,7 @@
  .game-title{margin-bottom:145px}
  .title-island{top:120px;width:340px;max-width:100vw}
  .title-footer{margin-top:22px;min-height:32px}
- .title-screen .modal-backdrop{padding:8px;top:var(--app-top,0px);height:var(--app-height,100dvh);bottom:auto}
+ .title-screen .modal-backdrop{padding:8px;top:var(--app-top,0px);height:var(--sheet-height);bottom:auto}
  .title-screen .welcome-card{max-height:100%;padding:20px 14px;overscroll-behavior:contain}
  .title-screen .welcome-card h2{padding-right:30px;font-size:23px;margin-bottom:18px}
  .title-screen .welcome-card .create-grid{grid-template-columns:1fr 1fr;gap:0 10px}
@@ -193,6 +193,28 @@
  .title-island{top:48%;left:-8%;width:65vw;transform:translateY(-50%)}
  .title-actions{padding:14px;gap:12px}.menu-play{min-height:44px;font-size:15px}
  .menu-practice{min-height:44px;padding:0}.title-footer{bottom:8px}
- .title-screen .welcome-card{max-height:calc(var(--app-height,100dvh) - 16px)}
+ .title-screen .welcome-card{max-height:calc(var(--sheet-height) - 16px)}
 }
 @media(max-width:360px){.lobby-select{grid-template-columns:minmax(0,1fr);gap:6px;margin:14px 0}}
+
+/* Netlify's free plan pins a badge over the bottom-right corner. Keep every control clear of it while it is there. */
+:root{--badge-space:0px;--sheet-height:calc(var(--app-height,100dvh) - var(--badge-space))}
+:root:has(#nl-badge-frame){--badge-space:66px}
+:root:has(#nl-badge-frame) .table-layout>.table-social{padding-bottom:var(--badge-space)}
+:root:has(#nl-badge-frame) .lobby-page{padding-bottom:var(--badge-space)}
+@media(max-width:900px),(max-height:540px) and (max-width:1100px),(pointer:coarse) and (max-width:1100px){
+ :root:has(#nl-badge-frame) .build-rail{padding-bottom:max(var(--badge-space),env(safe-area-inset-bottom))}
+}
+@media(max-width:600px){
+ :root:has(#nl-badge-frame) .title-footer{bottom:var(--badge-space)}
+ :root:has(#nl-badge-frame) .title-screen{padding-bottom:calc(var(--badge-space) + 28px)}
+}
+/* A sideways phone has no height to spare: cards and End turn move left, so only open sea sits under the badge. */
+@media(orientation:landscape) and (max-height:540px) and (max-width:1100px){
+ :root:has(#nl-badge-frame) .build-rail{padding-bottom:max(5px,env(safe-area-inset-bottom))}
+ :root:has(#nl-badge-frame) .table-center{grid-template-columns:126px minmax(0,1fr)}
+ :root:has(#nl-badge-frame) .table-center>.table-hand-zone{grid-column:1;grid-row:1;border-left:0;border-right:1px solid #bad2ba30}
+ :root:has(#nl-badge-frame) .table-center>.table-board{grid-column:2;grid-row:1}
+ :root:has(#nl-badge-frame) .table-board .board-scroll{right:100px}
+ :root:has(#nl-badge-frame) :is(.board-confirm,.board-port-info){left:8px;transform:none}
+}
