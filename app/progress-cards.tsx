@@ -1,5 +1,4 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
 import type { PublicState } from "@/lib/game";
 
 export const PROGRESS_CARDS: Record<string, { name: string; text: string }> = {
@@ -55,17 +54,10 @@ export function drawnCard(prev: PublicState, next: PublicState) {
   return Object.keys(PROGRESS_CARDS).find(kind => after.filter(c => c === kind).length > before.filter(c => c === kind).length) || null;
 }
 
-export const REVEAL_MS = 2600;
-/** Turns the new card over in front of its owner, then gets out of the way. Nothing waits for it. */
-export function CardReveal({ game }: { game: PublicState }) {
-  const previous = useRef(game), [shown, setShown] = useState<{ card: string; key: number } | null>(null);
-  useEffect(() => {
-    const card = drawnCard(previous.current, game); previous.current = game;
-    if (card) setShown({ card, key: game.revision });
-  }, [game]);
-  useEffect(() => { if (!shown) return; const timer = setTimeout(() => setShown(null), REVEAL_MS); return () => clearTimeout(timer); }, [shown]);
-  return <div className="card-reveal" role="status">{shown && <div className="reveal-card" key={shown.key}>
-    <span className="reveal-turn"><span className="reveal-back" aria-hidden="true"/><ProgressFace card={shown.card}/></span>
+/** The new card on its way from the deck to the hand, turned over in front of its owner. table-motion.ts moves it. Nothing waits for it. */
+export function CardReveal({ shown }: { shown: { card: string; key: number; leaving?: boolean } | null }) {
+  return <div className="card-reveal" role="status">{shown && <div className={"reveal-card" + (shown.leaving ? " leaving" : "")} key={shown.key}>
+    <span className="reveal-fly"><span className="reveal-turn"><span className="reveal-back" aria-hidden="true"/><ProgressFace card={shown.card}/></span></span>
     <small>{PROGRESS_CARDS[shown.card].text}{shown.card === "victory" ? ". Counted in your score" : ". Ready next turn"}</small>
   </div>}</div>;
 }

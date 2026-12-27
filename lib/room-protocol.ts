@@ -12,7 +12,7 @@ const BURST = 40, PER_SECOND = 2;
  * Requests that stay valid when someone else acts first, because the rules re-check everything they
  * rely on. Any other request is a turn move, and must be based on the position the player was seeing.
  */
-const INDEPENDENT = new Set(["chat", "leave", "updateSettings", "start", "removePlayer", "discard", "offerTrade", "cancelTrade", "rejectTrade", "acceptTrade"]);
+const INDEPENDENT = new Set(["chat", "leave", "updateSettings", "start", "removePlayer", "discard", "offerTrade", "cancelTrade", "rejectTrade", "acceptTrade", "confirmTrade"]);
 
 /** Everything that decides which turn moves are open. Presence, chat, ownership and offers are left out on purpose. */
 function position(s: GameState) {
@@ -46,7 +46,7 @@ export function fingerprint(text: string) {
   return [a >>> 0, b >>> 0, text.length].map(n => n.toString(36)).join("-");
 }
 
-function withinPace(seat: Player, now = Date.now()) {
+function withinPace(seat: Pick<Player, "pace">, now = Date.now()) {
   const last = seat.pace || { left: BURST, at: now };
   const left = Math.min(BURST, last.left + Math.max(0, now - last.at) / 1000 * PER_SECOND);
   if (left < 1) return false;
@@ -64,7 +64,7 @@ export function applyRoomRequest(state: GameState, actor: string, revision: numb
     return false;
   }
   if(isStale(state,type,revision,Number(expectedRevision))) throw new RoomError("The table changed. Review it and try your move again.",409,publicState(state,actor,revision));
-  const seat=state.players.find(p=>p.id===actor);
+  const seat=state.players.find(p=>p.id===actor)||state.spectators?.find(s=>s.id===actor);
   if(seat && !withinPace(seat)) throw new RoomError("That was a lot of actions at once. Wait a moment and try again.",429);
   try { trackChange(state,revision,()=>applyAction(state,actor,type,data as Record<string,unknown>)); }
   catch(e) {

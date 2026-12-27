@@ -47,10 +47,11 @@
 @keyframes discard-return {0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(-110px) rotate(-9deg) scale(.35)}}
 @keyframes supply-receive {50%{transform:scale(1.15)}}
 @keyframes discard-open {from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.harbor-marker {pointer-events:auto;outline:none;cursor:help}
+.harbor-marker {pointer-events:auto;outline:none;cursor:pointer}
+.harbor-corner .vertex-hit {pointer-events:all;cursor:pointer}
 .harbor-hitbox {fill:transparent}
 .harbor.linked .harbor-node-ring {fill:#fff;stroke:#17588f;stroke-width:3}
-.harbor:focus-within .harbor-badge,.harbor:hover .harbor-badge {stroke:#17588f;stroke-width:3}
+.harbor-marker:focus-visible .harbor-badge {stroke:#17588f;stroke-width:3}
 .harbor.owned .harbor-badge {fill:#ffe27a}
 .harbor.owned .harbor-node-ring {fill:#ffe27a}
 @media(max-width:520px) {

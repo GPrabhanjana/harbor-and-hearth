@@ -63,13 +63,16 @@ for(let round=0;round<6;round++){
     if(rich&&s.bank[RESOURCES.find(r=>r!==rich)!]){act(id,"bankTrade",{give:rich,receive:RESOURCES.find(r=>r!==rich)});continue;}
     if(roll<.5&&other){
       const give=RESOURCES.find(r=>p.resources[r]),receive=RESOURCES.find(r=>r!==give&&other.resources[r]);
-      if(give&&receive){act(id,"offerTrade",{give:{[give]:1},receive:{[receive]:1}});act(other.id,"acceptTrade",{offer:s.offers.at(-1)!.id});continue;}
+      if(give&&receive){act(id,"offerTrade",{give:{[give]:1},receive:{[receive]:1}});act(other.id,"acceptTrade",{offer:s.offers.at(-1)!.id});act(id,"confirmTrade",{offer:s.offers.at(-1)!.id,player:other.id});
+        // The other way round: they ask on this turn, and one yes settles it.
+        const back=RESOURCES.find(r=>s.players.find(x=>x.id===other.id)!.resources[r]),want=RESOURCES.find(r=>r!==back&&s.players.find(x=>x.id===id)!.resources[r]);
+        if(back&&want){act(other.id,"offerTrade",{give:{[back]:1},receive:{[want]:1}});act(id,"acceptTrade",{offer:s.offers.at(-1)!.id});}continue;}
     }
     if(has({lumber:1,brick:1})&&legalRoadEdges(s,id).length&&p.roadsLeft&&roll<.9){act(id,"buildRoad",{edge:pick(legalRoadEdges(s,id))});continue;}
     act(id,"endTurn");
   }
 }
-for(const type of ["roll","buildSettlement","buildRoad","buyDev","bankTrade","acceptTrade","moveRobber","discard"])assert(seen[type],"Never exercised: "+type);
+for(const type of ["roll","buildSettlement","buildRoad","buyDev","bankTrade","acceptTrade","confirmTrade","moveRobber","discard"])assert(seen[type],"Never exercised: "+type);
 for(const d of [0,50,400,900,5000])assert(flightDuration(d)>=FLIGHT_MIN_MS&&flightDuration(d)<=FLIGHT_MAX_MS);
 assert(flightDuration(600)>flightDuration(100)&&DICE_MS<=700);
 console.log("Motion passed: every flight matched the rules in 6 random games, from all seats:",JSON.stringify(seen));

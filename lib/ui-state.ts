@@ -18,9 +18,8 @@ export function changeTradeQuantity(value: Inventory, resource: Resource, delta:
 
 export function tradeDraftState(game: PublicState, give: Inventory, receive: Inventory, counterId: string | null) {
   const me = game.players.find(p => p.id === game.me)!;
-  const active = game.players[game.turnIndex];
   const counter = game.offers.find(o => o.id === counterId && o.from !== game.me &&
-    (!o.target || o.target === game.me) && !(o.rejectedBy || []).includes(game.me));
+    (!o.target || o.target === game.me));
   const stage = game.status === "playing" && game.stage === "action" && !game.mustMoveRobber &&
     !Object.keys(game.pendingDiscards || {}).length;
   const quantitiesValid = [give, receive].every(cards => RESOURCES.every(r =>
@@ -28,7 +27,6 @@ export function tradeDraftState(game: PublicState, give: Inventory, receive: Inv
   const total = (cards: Inventory) => RESOURCES.reduce((n, r) => n + cards[r], 0);
   const reason = counterId && !counter ? "That offer has closed" :
     !stage ? (game.mustMoveRobber ? "Finish discards and move the raider first" : "Trade after rolling") :
-    game.me !== active?.id && counter?.from !== active?.id ? "Choose an open offer to counter" :
     !quantitiesValid ? "Choose between 0 and 95 of each resource" :
     RESOURCES.some(r => give[r] > me.resources[r]) ? "Not enough cards" :
     RESOURCES.some(r => give[r] && receive[r]) ? "Choose different resources" :

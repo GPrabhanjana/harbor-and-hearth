@@ -1,5 +1,5 @@
 import {spawnSync} from "node:child_process";
-const suites=["game","setup","discard","review","host","transport","link","ui","motion","sound","responsive","maps","playthrough"];
+const suites=["game","setup","discard","trade","review","host","transport","link","ui","motion","sound","responsive","maps","playthrough"];
 for(const suite of suites){
  const result=spawnSync(process.execPath,["--experimental-strip-types","tests/"+suite+".test.ts"],{stdio:"inherit"});
  if(result.error)throw result.error;

@@ -24,6 +24,7 @@
 .title-screen .welcome-card .modal-x{position:absolute;right:17px;top:17px;border:0;background:transparent;color:#71836c;display:grid;place-items:center;min-width:36px;min-height:36px}
 .title-screen .welcome-card .primary.full{width:100%;display:flex;gap:10px;align-items:center;justify-content:center;padding:12px;font-size:14px;margin-top:8px}
 .title-screen .privacy-note{display:flex;gap:6px;align-items:center;justify-content:center;font-size:9px;color:#8c9277;margin-top:15px}.title-screen .privacy-note svg{width:12px;height:12px}
+.title-screen .welcome-card .form-note{margin:12px 0;font-size:14px;font-weight:700}
 .title-screen .welcome-card .form-error{color:#a04836;font-size:12px;margin:12px 0}
 
 @media(max-width:800px){.title-actions{padding:14px}.menu-play{font-size:15px;min-height:58px;gap:8px;padding-inline:12px}}

@@ -35,7 +35,7 @@ async function found(seats:Seat[]){
 }
 
 // --- A valid move is accepted however long the player looked at the table, and whatever others did meanwhile.
-const seats=await table(8,{mapSize:"grand"}),active=await found(seats),others=seats.filter(seat=>seat!==active);
+const seats=await table(8,{mapSize:"grand",discardLimit:7}),active=await found(seats),others=seats.filter(seat=>seat!==active);
 let seen=(await view(active)).revision;
 for(let i=0;i<4;i++){wait(16_000);for(const seat of others)await view(seat);}
 await send(others[0],"chat",{text:"Take your time"},seen);
@@ -52,7 +52,9 @@ tamper(active.code,rich);
 state=await act(active,"offerTrade",{give:{lumber:1},receive:{ore:1}});
 const offer=state.offers[0].id;seen=state.revision;
 await Promise.all(others.slice(0,6).map(seat=>send(seat,"rejectTrade",{offer},seen)));
-state=await send(others[6],"acceptTrade",{offer},seen);
+await Promise.all(others.slice(5).map(seat=>send(seat,"acceptTrade",{offer},seen)));
+assert.equal((await view(active)).offers[0].acceptedBy?.length,2,"One of them had declined first");
+state=await send(active,"confirmTrade",{offer,player:others[6].playerId},seen);state=await view(others[6]);
 assert.equal(state.offers.length,0);assert.equal(state.players.find(p=>p.id===state.me)!.resources.lumber,3);
 await assert.rejects(send(active,"endTurn",{},seen),status(409),"An accepted trade changes the active player's cards, so they look again");
 
@@ -150,4 +152,21 @@ for(let i=0;i<12;i++){wait(15_000);for(const seat of here)await view(seat);}
 state=await view(here[0]);if(gone!==away[0])assert.notEqual(state.players[state.turnIndex].id,gone.playerId);
 const quietHost=await table(3,{});for(let i=0;i<12;i++){wait(15_000);for(const seat of quietHost.slice(1))await view(seat);}
 assert.equal((await view(quietHost[1])).ownerId,quietHost[0].playerId);
+// --- Someone who arrives after the start is told so, and can choose to watch.
+{const seats=await table(3,{}),active=await found(seats),code=seats[0].code,token=newToken();
+ const enter=async(name:string,token:string,watch=true)=>({...await ask(code,{token,join:{name,watch}}) as {playerId:string;state:PublicState},code,token});
+ await assert.rejects(joinRoom(code,"Zed",token),status(423,/already started/));
+ const zed=await enter("Zed",token);assert.equal(zed.state.players.length,3);assert.deepEqual(zed.state.spectators,[{id:zed.playerId,name:"Zed"}]);
+ const text=JSON.stringify(zed.state);assert(!text.includes("token")&&zed.state.players.every(p=>Object.values(p.resources).every(n=>n===0)&&!p.devCards.length&&!p.victoryCards),"A spectator sees no hands and no keys");
+ assert(zed.state.players.some(p=>p.resourceCount>0),"but does see how many cards each player holds");
+ assert.equal((await enter("Zed",token)).playerId,zed.playerId,"Trying again is the same place");
+ for(const [type,data] of [["roll",{}],["endTurn",{}],["offerTrade",{give:{lumber:1},receive:{ore:1}}],["discard",{cards:{}}],["updateSettings",{}],["removePlayer",{player:active.playerId}]] as const)await assert.rejects(act(zed,type,data),status(400,/watching/),type);
+ assert.equal((await act(zed,"chat",{text:"Good luck"})).log.at(-1)!.name,"Zed");
+ assert.equal((await joinRoom(code,"x",active.token)).playerId,active.playerId,"A saved seat is still a seat");
+ // Watching never holds up the game, and the place is still there after a long nap.
+ for(let i=0;i<5;i++){wait(20_000);for(const seat of seats)await view(seat);}assert.deepEqual((await view(active)).spectators,[]);
+ assert.equal((await view(zed)).spectators!.length,1);assert.equal((await view(active)).players.length,3);
+ await act(zed,"leave");await assert.rejects(view(zed),status(401));assert.equal((await view(active)).spectators!.length,0);
+ for(let i=0;i<20;i++)await enter("W"+i,newToken());await assert.rejects(enter("Late",newToken()),status(400,/Too many/));
+ for(let i=0;i<5;i++){wait(20_000);for(const seat of seats)await view(seat);}await enter("Later",newToken());}
 console.log("Host checks passed: no false refusals, simultaneous discards, stale turns, single delivery, bounded storage, owner removal, private hands, pauses and absent players.");

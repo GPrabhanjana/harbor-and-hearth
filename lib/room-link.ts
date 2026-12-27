@@ -18,7 +18,7 @@ type PeerFactory = (id?: string) => Promise<Peer>;
 const newPeer: PeerFactory = async id => { const { Peer } = await import("peerjs"); return id ? new Peer(id) : new Peer(); };
 
 const peerId = (code: string) => "harbor-hearth-v1-" + code;
-const MAX_REQUEST = 4096, MAX_GUESTS = 32, CONNECT_MS = 15_000, REPLY_MS = 8_000, RETRY_MS = 3_000;
+const MAX_REQUEST = 4096, MAX_GUESTS = 40, CONNECT_MS = 15_000, REPLY_MS = 8_000, RETRY_MS = 3_000;
 const silent = (): Events => ({ changed() {}, closed() {}, reachable() {} });
 const errorType = (error: unknown) => (error as { type?: string } | null)?.type;
 function linkError(error: unknown) {
@@ -237,13 +237,13 @@ export async function createRoom(name: string, factory = newPeer): Promise<Entry
 }
 
 /** Takes back a saved seat if it is still valid, otherwise asks the host for a new one. */
-export async function joinRoom(code: string, name: string, token: string, seat?: RoomSession | null, link: RoomLink = openLink(code)): Promise<Entry> {
+export async function joinRoom(code: string, name: string, token: string, seat?: RoomSession | null, link: RoomLink = openLink(code), watch = false): Promise<Entry> {
   try {
     if (seat) {
       const reply = await link.send({ token: seat.token });
       if (reply.status === 200) return { link, session: seat, state: reply.body as PublicState };
     }
-    const { status, body } = await link.send({ token, join: { name } }), reply = body as { error?: string; playerId: string; state: PublicState };
+    const { status, body } = await link.send({ token, join: { name, watch } }), reply = body as { error?: string; playerId: string; state: PublicState };
     if (status !== 200) throw Object.assign(new LinkError(reply.error || "Could not join the room"), { status });
     return { link, session: { code, token, playerId: reply.playerId }, state: reply.state };
   } catch (error) { link.close(); throw error; }

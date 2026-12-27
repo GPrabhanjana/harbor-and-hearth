@@ -18,15 +18,18 @@ export type Port = { edge: string; kind: Resource | "any" };
 export type Board = { tiles: Tile[]; vertices: Vertex[]; edges: Edge[]; ports: Port[]; width: number; height: number };
 export type Building = { vertex: string; owner: string; kind: "settlement" | "city" };
 export type Road = { edge: string; owner: string };
-export type TradeOffer = { id: string; from: string; target?: string | null; give: Inventory; receive: Inventory; createdAt: number; rejectedBy?: string[] };
-export type LogItem = { id: string; at: number; kind: "event" | "chat"; text: string; playerId?: string };
+export type TradeOffer = { id: string; from: string; target?: string | null; give: Inventory; receive: Inventory; createdAt: number; rejectedBy?: string[]; acceptedBy?: string[] };
+/** `name` is only set for people watching, who have no seat to look it up from. */
+export type LogItem = { id: string; at: number; kind: "event" | "chat"; text: string; playerId?: string; name?: string };
+/** Someone who arrived after the game began. They see what any opponent sees, and can chat. */
+export type Spectator = { id: string; token: string; name: string; lastSeen: number; connected: boolean; pace?: { left: number; at: number } };
 export type ResourceEvent = { id: string; playerId: string; reason: string; changes: Inventory; progress?: number; at: number };
-export type Settings = { maxPlayers: number; mapSize: MapSize; mapStyle: MapStyle; mapShape?: MapShape; variant: Variant; targetPoints: number; turnTimer: number; friendlyRobber: boolean };
-export type GameState = { code: string; ownerId: string; status: "lobby" | "playing" | "finished"; createdAt: number; updatedAt: number; players: Player[]; settings: Settings; board: Board | null; buildings: Building[]; roads: Road[]; robberTile: string | null; turnIndex: number; stage: "setup" | "roll" | "action" | "finished"; setupOrder: string[]; setupIndex: number; setupPending: "settlement" | "road"; lastSetupVertex: string | null; dice: [number, number] | null; mustMoveRobber: boolean; pendingDiscards?: Record<string, number>; resourceEvents?: ResourceEvent[]; freeRoads: number; turnStartedAt: number; bank: Inventory; devDeck: string[]; offers: TradeOffer[]; longestRoadOwner: string | null; largestArmyOwner: string | null; winnerId: string | null; processedActions?: { id: string; actor: string; payload: string; token?: string }[]; positionSince?: number; discardsSince?: number; removedTokens?: string[]; log: LogItem[] };
+export type Settings = { maxPlayers: number; mapSize: MapSize; mapStyle: MapStyle; mapShape?: MapShape; variant: Variant; targetPoints: number; turnTimer: number; friendlyRobber: boolean; /** Cards you may hold when a 7 is rolled. 0 follows the number of players. */ discardLimit?: number };
+export type GameState = { code: string; ownerId: string; status: "lobby" | "playing" | "finished"; createdAt: number; updatedAt: number; players: Player[]; settings: Settings; board: Board | null; buildings: Building[]; roads: Road[]; robberTile: string | null; turnIndex: number; stage: "setup" | "roll" | "action" | "finished"; setupOrder: string[]; setupIndex: number; setupPending: "settlement" | "road"; lastSetupVertex: string | null; dice: [number, number] | null; mustMoveRobber: boolean; pendingDiscards?: Record<string, number>; resourceEvents?: ResourceEvent[]; freeRoads: number; turnStartedAt: number; bank: Inventory; devDeck: string[]; offers: TradeOffer[]; longestRoadOwner: string | null; largestArmyOwner: string | null; winnerId: string | null; processedActions?: { id: string; actor: string; payload: string; token?: string }[]; positionSince?: number; discardsSince?: number; removedTokens?: string[]; spectators?: Spectator[]; log: LogItem[] };
 /** Bookkeeping for room-protocol.ts and rooms.ts that never leaves the server. */
 const SERVER_ONLY = ["processedActions", "positionSince", "discardsSince", "removedTokens"] as const;
 export type PublicPlayer = Omit<Player, "token" | "pace"> & { resourceCount: number; devCardCount: number };
-export type PublicState = Omit<GameState, "players" | typeof SERVER_ONLY[number]> & { players: PublicPlayer[]; me: string; acknowledgedActions?: string[]; revision: number };
+export type PublicState = Omit<GameState, "players" | "spectators" | typeof SERVER_ONLY[number]> & { players: PublicPlayer[]; me: string; acknowledgedActions?: string[]; revision: number; spectators?: { id: string; name: string }[]; /** The host's clock, so countdowns agree on every device. */ now?: number };
 
 const emptyInventory = (): Inventory => ({ lumber: 0, brick: 0, grain: 0, wool: 0, ore: 0 });
 const sumInventory = (i: Inventory) => RESOURCES.reduce((n, r) => n + i[r], 0);
@@ -47,7 +50,7 @@ export function publicState(state: GameState, me: string, revision: number): Pub
       devCards:p.id===me?[...p.devCards]:[],newDevCards:p.id===me?[...(p.newDevCards || [])]:[],
       victoryCards:p.id===me || state.status==="finished"?p.victoryCards:0,
       resourceCount:sumInventory(p.resources),devCardCount:p.devCards.length+p.victoryCards})),
-    log:state.log.slice(-80),me,revision};
+    spectators:(state.spectators || []).filter(s=>s.connected).map(({id,name})=>({id,name})),log:state.log.slice(-80),me,revision,now:Date.now()};
 }
 function log(text: string, playerId?: string, kind: "event" | "chat" = "event"): LogItem { return { id: crypto.randomUUID(), at: Date.now(), text, playerId, kind }; }
 function player(state: GameState, id: string) { const p = state.players.find(x => x.id === id); if (!p) throw new Error("Player not found"); return p; }
@@ -65,6 +68,15 @@ function bankRate(state: GameState, actor: string, resource: Resource) {
 }
 function canPay(p: Player, cost: Partial<Inventory>) { return RESOURCES.every(r => p.resources[r] >= (cost[r] || 0)); }
 function pay(state: GameState, p: Player, cost: Partial<Inventory>) { if (!canPay(p, cost)) throw new Error("You do not have the required resources"); for (const r of RESOURCES) { const n = cost[r] || 0; p.resources[r] -= n; state.bank[r] += n; } }
+
+/** More players means more rolls between your turns, so bigger tables may hold more. The owner can also set it. */
+export const DISCARD_LIMITS = { min: 5, max: 20 };
+export const automaticDiscardLimit = (players: number) => players <= 4 ? 7 : players <= 6 ? 9 : 11;
+export const discardLimit = (state: { settings: Settings; players: unknown[] }) => state.settings.discardLimit || automaticDiscardLimit(state.players.length);
+
+/** Offers stay up this long, so there is time to change your mind and for the active player to choose. */
+export const OFFER_MS = 60_000;
+export const openOffers = (offers: TradeOffer[], now = Date.now()) => offers.filter(offer => now - offer.createdAt < OFFER_MS);
 
 // Hex-corner graphs are bipartite: maximum independent set = vertices - maximum matching.
 // Count mutually non-adjacent inland corners, including space needed by later setup turns.
@@ -136,9 +148,10 @@ function recordResources(state: GameState, before: ReturnType<typeof captureReso
 export function resolveSeven(state: GameState) {
   state.mustMoveRobber = true;
   state.turnStartedAt = Date.now();
-  state.pendingDiscards = Object.fromEntries(state.players.filter(p => sumInventory(p.resources) > 7).map(p => [p.id, Math.floor(sumInventory(p.resources)/2)]));
+  const limit = discardLimit(state);
+  state.pendingDiscards = Object.fromEntries(state.players.filter(p => sumInventory(p.resources) > limit).map(p => [p.id, Math.floor(sumInventory(p.resources)/2)]));
   state.offers = [];
-  state.log.push(log(Object.keys(state.pendingDiscards).length ? "Seven! Discard half if holding more than 7 resources, then move the raider." : "Seven! Move the raider."));
+  state.log.push(log(Object.keys(state.pendingDiscards).length ? `Seven! Discard half if holding more than ${limit} resources, then move the raider.` : "Seven! Move the raider."));
   discardDisconnected(state);
 }
 function discardResources(state: GameState, p: Player, input: unknown) {
@@ -169,16 +182,27 @@ function discardDisconnected(state: GameState) {
 export function applyAction(state: GameState, actor: string, type: string, data: Record<string, any>) {
   // Commit only a fully valid action: engine callers and preview get the same atomicity as the database.
   const next=structuredClone(state),before=captureResources(next);
+  next.offers=openOffers(next.offers);
   applyActionCore(next,actor,type,data || {});
   if(type!=="leave")recordResources(next,before,type);
   next.offers=next.offers.filter(o=>{
     const from=next.players.find(p=>p.id===o.from);
     return from && canPay(from,o.give) && (!o.target || next.players.some(p=>p.id===o.target));
   });
+  // Saying yes lasts only while the cards are still there.
+  for(const o of next.offers)if(o.acceptedBy?.length)o.acceptedBy=o.acceptedBy.filter(id=>{const p=next.players.find(p=>p.id===id);return p&&canPay(p,o.receive);});
   next.log=next.log.slice(-200);
   Object.assign(state,next);
 }
 function applyActionCore(state: GameState, actor: string, type: string, data: Record<string, any>) {
+  const watcher = state.spectators?.find(s => s.id === actor);
+  if (watcher) {
+    watcher.lastSeen = Date.now(); watcher.connected = true;
+    if (type === "leave") state.spectators = state.spectators!.filter(s => s !== watcher);
+    else if (type === "chat") { const text = String(data.text || "").trim().slice(0, 220); if (text) state.log.push({ ...log(text, actor, "chat"), name: watcher.name }); }
+    else throw new Error("You are watching this game");
+    return;
+  }
   const p = player(state, actor); p.lastSeen = Date.now(); p.connected = true;
   if (type === "chat") { const text = String(data.text || "").trim().slice(0, 220); if (text) state.log.push(log(text, actor, "chat")); return; }
   if (type === "leave") { leaveRoom(state, actor); return; }
@@ -219,10 +243,35 @@ function applyActionCore(state: GameState, actor: string, type: string, data: Re
     for (const r of RESOURCES) { const change = receive[r] - give[r]; p.resources[r] += change; state.bank[r] -= change; }
     state.log.push(log(`${p.name} traded with the harbor.`, p.id));
   }
-  else if (type === "offerTrade") { if (state.stage !== "action" || state.mustMoveRobber) throw new Error("Trades happen after the roll and raider move"); const give = sanitizeInventory(data.give), receive = sanitizeInventory(data.receive), target = data.target ? String(data.target) : null, active = activePlayer(state); if (actor !== active.id && (target !== active.id || !state.offers.some(o => o.from === active.id && (!o.target || o.target === actor) && !(o.rejectedBy || []).includes(actor)))) throw new Error("Counteroffers require an open offer from the active player"); if (target && !state.players.some(other => other.id === target && other.id !== actor)) throw new Error("Trade target not found"); if (!sumInventory(give) || !sumInventory(receive) || !canPay(p, give) || RESOURCES.some(r => give[r] && receive[r])) throw new Error("Invalid trade offer"); state.offers = state.offers.filter(o => o.from !== actor); state.offers.push({ id: crypto.randomUUID(), from: actor, target, give, receive, createdAt: Date.now(), rejectedBy: [] }); state.log.push(log(`${p.name} proposed a trade.`, p.id)); }
-  else if(type==="cancelTrade") { const offer=state.offers.find(o=>o.id===String(data.offer) && o.from===actor);if(!offer)throw new Error("Trade offer not found");state.offers=state.offers.filter(o=>o.id!==offer.id && !(actor===activePlayer(state).id && o.target===actor)); }
-  else if (type === "rejectTrade") { const offer = state.offers.find(o => o.id === String(data.offer)); if (!offer || offer.from === actor || (offer.target && offer.target !== actor)) throw new Error("Trade offer not found"); offer.rejectedBy = [...new Set([...(offer.rejectedBy || []), actor])]; const possible = offer.target ? [offer.target] : state.players.filter(other => other.id !== offer.from && other.connected).map(other => other.id); if (possible.every(id => offer.rejectedBy!.includes(id))) { state.offers = state.offers.filter(o => o.id !== offer.id); state.log.push(log(`The table passed on ${player(state, offer.from).name}'s trade.`)); } }
-  else if (type === "acceptTrade") { if (state.stage !== "action" || state.mustMoveRobber) throw new Error("Trades happen after the roll and raider move"); const offer = state.offers.find(o => o.id === String(data.offer)), active = activePlayer(state); if (!offer || offer.from === actor || (offer.rejectedBy || []).includes(actor) || (offer.target && offer.target !== actor) || (actor !== active.id && offer.from !== active.id)) throw new Error("Trade offer not available to you"); const from = player(state, offer.from); if (!canPay(from, offer.give) || !canPay(p, offer.receive)) throw new Error("A trader no longer has those cards"); for (const r of RESOURCES) { from.resources[r] += offer.receive[r] - offer.give[r]; p.resources[r] += offer.give[r] - offer.receive[r]; } state.offers = state.offers.filter(o => o.id !== offer.id && o.from !== actor && o.from !== offer.from); state.log.push(log(`${p.name} accepted ${from.name}'s trade.`, p.id)); }
+  // Every trade is with the active player. They may ask the whole table; anyone else may only ask them.
+  else if (type === "offerTrade") {
+    assertTrading(state);
+    const give = sanitizeInventory(data.give), receive = sanitizeInventory(data.receive), active = activePlayer(state), target = data.target ? String(data.target) : actor === active.id ? null : active.id;
+    if (actor !== active.id && target !== active.id) throw new Error(`Only ${active.name} can trade with you this turn`);
+    if (target && !state.players.some(other => other.id === target && other.id !== actor)) throw new Error("Trade target not found");
+    if (!sumInventory(give) || !sumInventory(receive) || !canPay(p, give) || RESOURCES.some(r => give[r] && receive[r])) throw new Error("Invalid trade offer");
+    state.offers = state.offers.filter(o => o.from !== actor);
+    state.offers.push({ id: crypto.randomUUID(), from: actor, target, give, receive, createdAt: Date.now(), rejectedBy: [], acceptedBy: [] });
+    state.log.push(log(target ? `${p.name} offered ${player(state, target).name} a trade.` : `${p.name} proposed a trade.`, p.id));
+  }
+  else if (type === "cancelTrade") { const offer = state.offers.find(o => o.id === String(data.offer) && o.from === actor); if (!offer) throw new Error("That offer has closed"); state.offers = state.offers.filter(o => o !== offer); }
+  // Both answers can be changed for as long as the offer is up.
+  else if (type === "rejectTrade") { const offer = offerFor(state, actor, data.offer); offer.acceptedBy = (offer.acceptedBy || []).filter(id => id !== actor); offer.rejectedBy = [...new Set([...(offer.rejectedBy || []), actor])]; }
+  else if (type === "acceptTrade") {
+    assertTrading(state);
+    const offer = offerFor(state, actor, data.offer);
+    if (!canPay(p, offer.receive)) throw new Error("You do not have those cards");
+    // The active player has the last word: their yes settles it, anyone else's waits for them.
+    if (activePlayer(state).id === actor) { completeTrade(state, offer, p); }
+    else { offer.rejectedBy = (offer.rejectedBy || []).filter(id => id !== actor); offer.acceptedBy = [...new Set([...(offer.acceptedBy || []), actor])]; }
+  }
+  else if (type === "confirmTrade") {
+    assertTurn(state, actor); assertTrading(state);
+    const offer = state.offers.find(o => o.id === String(data.offer) && o.from === actor), partner = String(data.player);
+    if (!offer) throw new Error("That offer has closed");
+    if (!offer.acceptedBy?.includes(partner)) throw new Error("That player is no longer accepting");
+    completeTrade(state, offer, player(state, partner));
+  }
   else if (type === "buyDev") { ensureAction(state, actor); if (!state.devDeck.length) throw new Error("The progress deck is empty"); pay(state, p, { grain: 1, wool: 1, ore: 1 }); const card = state.devDeck.pop()!; if (card === "victory") p.victoryCards++; else { p.devCards.push(card); (p.newDevCards ||= []).push(card); } state.log.push(log(`${p.name} bought a progress card.`, p.id)); }
   else if (type === "playDev") {
     assertTurn(state,actor);
@@ -248,13 +297,27 @@ function applyActionCore(state: GameState, actor: string, type: string, data: Re
   else if (type === "endTurn") { ensureAction(state, actor); state.offers = []; p.playedDev = false; p.newDevCards=[]; state.freeRoads = 0; state.turnIndex = (state.turnIndex + 1) % state.players.length; state.stage = "roll"; state.dice = null; state.turnStartedAt = Date.now(); state.log.push(log(`${activePlayer(state).name}'s turn begins.`, activePlayer(state).id)); }
   else throw new Error("Unknown action"); updateAwards(state);
 }
+function assertTrading(state: GameState) { if (state.stage !== "action" || state.mustMoveRobber) throw new Error("Trades happen after the roll and raider move"); }
+function offerFor(state: GameState, actor: string, id: unknown) {
+  const offer = state.offers.find(o => o.id === String(id)), active = activePlayer(state).id;
+  if (!offer) throw new Error("That offer has closed");
+  if (offer.from === actor || offer.target && offer.target !== actor || actor !== active && offer.from !== active) throw new Error("Trade offer not available to you");
+  return offer;
+}
+function completeTrade(state: GameState, offer: TradeOffer, partner: Player) {
+  const from = player(state, offer.from);
+  if (!canPay(from, offer.give) || !canPay(partner, offer.receive)) throw new Error("A trader no longer has those cards");
+  for (const r of RESOURCES) { from.resources[r] += offer.receive[r] - offer.give[r]; partner.resources[r] += offer.give[r] - offer.receive[r]; }
+  state.offers = state.offers.filter(o => o.id !== offer.id && o.from !== partner.id && o.from !== from.id);
+  state.log.push(log(`${partner.name} accepted ${from.name}'s trade.`, partner.id));
+}
 function sanitizeInventory(input: any): Inventory {
   if(!input || typeof input!=="object" || Array.isArray(input) || Object.keys(input).some(key=>!RESOURCES.includes(key as Resource)))throw new Error("Invalid trade offer");
   const out=emptyInventory();
   for(const r of RESOURCES){const n=input[r]??0;if(typeof n!=="number" || !Number.isSafeInteger(n) || n<0 || n>95)throw new Error("Invalid trade quantity");out[r]=n;}
   return out;
 }
-export function validateSettings(input: Partial<Settings>): Settings { const maxPlayers = 8, mapSize: MapSize = MAP_SIZE_KEYS.includes(input.mapSize as MapSize) ? input.mapSize as MapSize : "standard", mapStyle: MapStyle = ["classic", "balanced", "wild"].includes(String(input.mapStyle)) ? input.mapStyle as MapStyle : "balanced", mapShape: MapShape = MAP_SHAPE_KEYS.includes(input.mapShape as MapShape) ? input.mapShape as MapShape : "classic", variant: Variant = ["classic", "swift", "generous"].includes(String(input.variant)) ? input.variant as Variant : "classic"; return { maxPlayers, mapSize, mapStyle, mapShape, variant, targetPoints: variant === "swift" ? 8 : Math.max(6, Math.min(15, Number(input.targetPoints) || 10)), turnTimer: Math.max(0, Math.min(300, Number(input.turnTimer) || 0)), friendlyRobber: Boolean(input.friendlyRobber) }; }
+export function validateSettings(input: Partial<Settings>): Settings { const maxPlayers = 8, mapSize: MapSize = MAP_SIZE_KEYS.includes(input.mapSize as MapSize) ? input.mapSize as MapSize : "standard", mapStyle: MapStyle = ["classic", "balanced", "wild"].includes(String(input.mapStyle)) ? input.mapStyle as MapStyle : "balanced", mapShape: MapShape = MAP_SHAPE_KEYS.includes(input.mapShape as MapShape) ? input.mapShape as MapShape : "classic", variant: Variant = ["classic", "swift", "generous"].includes(String(input.variant)) ? input.variant as Variant : "classic"; return { maxPlayers, mapSize, mapStyle, mapShape, variant, targetPoints: variant === "swift" ? 8 : Math.max(6, Math.min(15, Number(input.targetPoints) || 10)), turnTimer: Math.max(0, Math.min(300, Number(input.turnTimer) || 0)), friendlyRobber: Boolean(input.friendlyRobber), discardLimit: Number(input.discardLimit) ? Math.max(DISCARD_LIMITS.min, Math.min(DISCARD_LIMITS.max, Math.round(Number(input.discardLimit)))) : 0 }; }
 function removePlayer(state: GameState, actor: string, id: string) {
   if (state.status !== "lobby" || state.ownerId !== actor) throw new Error("Only the owner can remove players, and only before the game starts");
   const target = state.players.find(p => p.id === id);
@@ -265,7 +328,7 @@ function removePlayer(state: GameState, actor: string, id: string) {
   state.log.push(log(`${target.name} was removed by the owner.`));
 }
 export function leaveRoom(state: GameState, id: string) { const p = state.players.find(x => x.id === id); if (!p) return; const before = captureResources(state); p.connected = false; p.lastSeen = Date.now(); discardDisconnected(state); recordResources(state,before,"discard"); if (state.status === "lobby") state.players = state.players.filter(x => x.id !== id); if (state.ownerId === id) { const successor = state.players.filter(x => x.id !== id && x.connected).sort((a, b) => a.joinedAt - b.joinedAt)[0] || state.players.find(x => x.id !== id); if (successor) { state.ownerId = successor.id; state.log.push(log(`${successor.name} is now room owner.`)); } } }
-export function heartbeat(state: GameState, id: string) { const before = captureResources(state); let changed = false; const now = Date.now(), p = state.players.find(x => x.id === id); if (p && (!p.connected || now - p.lastSeen > 15000)) { p.lastSeen = now; p.connected = true; changed = true; } for (const other of state.players) if (other.connected && now - other.lastSeen > 90000) { other.connected = false; changed = true; } if (!state.players.find(x => x.id === state.ownerId)?.connected) { const successor = state.players.filter(x => x.connected).sort((a, b) => a.joinedAt - b.joinedAt)[0]; if (successor && successor.id !== state.ownerId) { state.ownerId = successor.id; state.log.push(log(`${successor.name} is now room owner.`)); changed = true; } } const pending = Object.keys(state.pendingDiscards || {}).length; discardDisconnected(state); if (Object.keys(state.pendingDiscards || {}).length !== pending) { recordResources(state,before,"discard"); changed = true; } if (advanceExpiredTurn(state, now)) changed = true; return changed; }
+export function heartbeat(state: GameState, id: string) { const before = captureResources(state); let changed = false; const now = Date.now(), p = state.players.find(x => x.id === id); for (const s of state.spectators || []) { if (s.id === id && (!s.connected || now - s.lastSeen > 15000)) { s.lastSeen = now; s.connected = true; changed = true; } else if (s.connected && now - s.lastSeen > 90000) { s.connected = false; changed = true; } } const open = openOffers(state.offers, now); if (open.length !== state.offers.length) { state.offers = open; changed = true; } if (p && (!p.connected || now - p.lastSeen > 15000)) { p.lastSeen = now; p.connected = true; changed = true; } for (const other of state.players) if (other.connected && now - other.lastSeen > 90000) { other.connected = false; changed = true; } if (!state.players.find(x => x.id === state.ownerId)?.connected) { const successor = state.players.filter(x => x.connected).sort((a, b) => a.joinedAt - b.joinedAt)[0]; if (successor && successor.id !== state.ownerId) { state.ownerId = successor.id; state.log.push(log(`${successor.name} is now room owner.`)); changed = true; } } const pending = Object.keys(state.pendingDiscards || {}).length; discardDisconnected(state); if (Object.keys(state.pendingDiscards || {}).length !== pending) { recordResources(state,before,"discard"); changed = true; } if (advanceExpiredTurn(state, now)) changed = true; return changed; }
 /** Enforce the advertised clock on the server. Disconnected seats get a grace period even on relaxed tables. */
 export function advanceExpiredTurn(state: GameState, now=Date.now()):boolean {
   const presence=state.players.map(p=>({id:p.id,connected:p.connected,lastSeen:p.lastSeen}));

@@ -23,12 +23,30 @@ Rule for interface changes: look up how established games do it first, then deci
 
 Cards always travel from where they came from to where they go: tile to player, hand to bank, player to player, button to board. Flights last 320-560 ms and ease out. Tiles light up, and cards move, only after the dice settle. `lib/motion.ts` works out the moves from public information, so a stolen card stays face down to everyone not involved. Reduced-motion preferences replace flights with text.
 
+The hand opens a place for a card only as the card sets off, and the other cards slide aside while it flies. (Reserving the place and then moving the card into it: https://forum.godotengine.org/t/animate-a-control-node-to-the-end-of-an-hboxcontainer/79457. Sliding the neighbours from their old places, the FLIP technique: https://www.joshwcomeau.com/react/animating-the-unanimatable/) A drawn progress card makes one trip: deck, turned over in front of its owner, hand. It is not in the hand, the count or the visible score until it lands.
+
 ## Cues, idle motion and loading
 
 - An arrow in the turn banner points up when the next move is on the board and down when it is on a button. Legal spots beat three times, then hold still. Pointing at one previews the piece there. (Highlighting before the click: https://boardgamearena.com/bug?id=11776)
 - Waves and boats idle slowly at small amplitude, in their own layer, and stop with reduced motion. If the eye is drawn to it, it is too much. (https://smashingmagazine.com/2025/10/ambient-animations-web-design-practical-applications-part2/)
 - The loading screen reuses the game's own tiles and boat, and offers help only after four seconds. (https://www.gamedeveloper.com/design/the-importance-of-a-loading-screen, https://gamedeveloper.com/design/game-design-rules-loading-screens)
+- A very small dolphin somersaults from one end of a wave to the other every 14 to 32 seconds, over open water only (`app/sea-life.tsx`). The waves always drift left to right, 6 pixels a second, and never turn back.
+- Boats and harbor corners explain themselves on a click, not on hover.
+
+## Trades
+
 - One bank trade can exchange several sets, of any mix of resources, for that many cards.
+- Every offer shows each player's answer. Several players can accept; the active player picks one, and only then do cards move. Answers can be changed until then. (Colonist shows accept, reject and waiting per player: https://blog.colonist.io/improving-the-colonist-trade-system)
+- Off your turn you can offer only to the active player. Everyone sees it, only they can answer, and their yes completes it.
+- Offers last 60 seconds (`OFFER_MS`). The length is a local choice.
+
+## Discard limit
+
+- Automatic: more than 7 cards with up to 4 players, 9 with 5 or 6, 11 with 7 or 8. The owner can set 5 to 20 instead. 7 is the standard rule. Players of Colonist asked for a higher limit in games of 7 or 8, but no published scale was found, so 9 and 11 are local choices. (https://colonist.featureupvote.com/suggestions/113232/option-to-hold-up-to-8-cards-instead-of-7-in-a-78-player-game-to-be-safe-from-di)
+
+## Watching
+
+- Joining a game that has started offers to watch it. Watchers see the table, offers and card counts, never hands, and can only chat or leave. Players see who is watching. Up to 20 can watch. (Board Game Arena also hides cards from spectators: https://forum.boardgamearena.com/viewtopic.php?p=90775)
 
 ## Sound
 

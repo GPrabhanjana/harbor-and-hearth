@@ -46,9 +46,9 @@ for(const single of [false,true]){
 }
 s=fixture();applyAction(s,"a","offerTrade",{give:{lumber:1},receive:{ore:1}});
 applyAction(s,"b","offerTrade",{target:"a",give:{ore:2},receive:{lumber:1}});
-applyAction(s,"a","cancelTrade",{offer:s.offers.find(o=>o.from==="a")!.id});assert.equal(s.offers.length,0);
-applyAction(s,"a","offerTrade",{give:{lumber:1},receive:{ore:1}});const offer=s.offers[0].id;
-applyAction(s,"b","rejectTrade",{offer});rejects(s,"b","acceptTrade",{offer});
+applyAction(s,"a","cancelTrade",{offer:s.offers.find(o=>o.from==="a")!.id});assert.deepEqual(s.offers.map(o=>o.from),["b"]);
+applyAction(s,"a","offerTrade",{give:{lumber:1},receive:{ore:1}});const offer=s.offers.find(o=>o.from==="a")!.id;
+applyAction(s,"b","rejectTrade",{offer});rejects(s,"a","acceptTrade",{offer});
 applyAction(s,"a","endTurn",{});assert.equal(s.offers.length,0,"all offers expire on turn change");
 // Raider choice: no hidden auto-selection when two opponents are eligible.
 s=fixture();s.mustMoveRobber=true;const tile=s.board!.tiles.find(t=>t.id!==s.robberTile)!;

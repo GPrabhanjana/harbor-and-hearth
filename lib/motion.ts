@@ -11,6 +11,8 @@ export const DICE_MS = 650;
 export const HARVEST_MS = 300;
 export const FLIGHT_MIN_MS = 320;
 export const FLIGHT_MAX_MS = 560;
+/** The hand has made room by the time the quickest card lands. */
+export const SLIDE_MS = FLIGHT_MIN_MS;
 /** Pieces and the raider answer a click, so they arrive quickly. Matches table.css. */
 export const PLACE_MS = 240;
 /** Cards wait for what earns them: a first town to stand, or the raider to settle before it steals. */

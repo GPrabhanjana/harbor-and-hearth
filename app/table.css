@@ -26,9 +26,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .table-shell{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr) auto;height:var(--app-height,100dvh);overflow:hidden;color:var(--ink);font-size:13px;background:var(--wood)}
 .table-shell *{box-sizing:border-box}
 .table-sea{grid-area:1/1;position:relative;min-width:0;min-height:0;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 45%,#5cc4f2 0,#2a9fe2 45%,#1577bf 100%)}
-.table-sea:before{content:"";position:absolute;inset:-30px;animation:swell 11s ease-in-out infinite alternate;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='130'%3E%3Cpath d='M22 26q9 8 18 0t18 0M108 92q9 8 18 0t18 0' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");opacity:.13;pointer-events:none}
+.sea-waves{position:absolute;inset:-30px -30px -30px -210px;animation:swell 30s linear infinite;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='130'%3E%3Cpath d='M22 26q9 8 18 0t18 0M108 92q9 8 18 0t18 0' fill='none' stroke='%23fff' stroke-opacity='.13' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");pointer-events:none}
+/* A dolphin the length of half a wave: out of one end, one somersault, into the other. Its window ends at the waterline. */
+.dolphin{position:absolute;width:36px;height:0}.dolphin.back{transform:scaleX(-1)}
+.dolphin-air{position:absolute;left:-14px;bottom:-5px;width:64px;height:44px;overflow:hidden}
+.dolphin-along{position:absolute;left:14px;bottom:0;animation:dolphin-along 1.5s linear both}.dolphin-up{animation:dolphin-up 1.5s both}
+.dolphin svg{position:absolute;left:-10px;bottom:-14px;width:20px;height:11px;overflow:visible;animation:dolphin-flip 1.5s linear both}
+.dolphin-body{fill:#5b7f9e;stroke:#2c4c68;stroke-width:1.2;stroke-linejoin:round}.dolphin-belly{fill:#e3eff6}.dolphin circle{fill:#1b2f42}
+.splash{position:absolute;left:-6px;top:-2px;width:12px;height:5px;border:1.5px solid #fff;border-radius:50%;opacity:0;animation:splash .6s ease-out .12s}.splash.out{left:30px;animation-delay:1.22s}
+@keyframes dolphin-along{to{transform:translateX(36px)}}
+@keyframes dolphin-up{0%,100%{transform:translateY(4px)}0%{animation-timing-function:cubic-bezier(.2,.6,.4,1)}50%{transform:translateY(-27px);animation-timing-function:cubic-bezier(.6,0,.8,.4)}}
+@keyframes dolphin-flip{0%{transform:rotate(-65deg)}28%{transform:rotate(-35deg)}72%{transform:rotate(-325deg)}100%{transform:rotate(-295deg)}}
+@keyframes splash{0%{opacity:.75;transform:scale(.3)}100%{opacity:0;transform:scale(1.5)}}
 /* The water breathes and boats rock, slowly enough to notice only when nothing else moves. */
-@keyframes swell{from{transform:translate(-9px,-4px)}to{transform:translate(11px,6px)}}
+/* Always left to right, by exactly one repeat of the pattern, so the loop has no seam. */
+@keyframes swell{to{transform:translateX(180px)}}
 @keyframes boat-rock{from{transform:translateY(-.8px) rotate(-3deg)}to{transform:translateY(1.2px) rotate(3deg)}}
 .harbor-boat{transform-origin:0 12px;animation:boat-rock 3.4s ease-in-out calc(var(--i,0)*-1.3s) infinite alternate}
 .board-scroll{position:absolute;inset:14px 12px 20px;overflow:hidden;display:grid;place-items:center;z-index:1}
@@ -93,6 +105,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .round-control{width:40px;height:40px;display:grid;place-items:center;flex:none;padding:8px;border:2px solid var(--edge);border-radius:11px;background:linear-gradient(#fffaf0,var(--parchment-2));color:var(--ink);box-shadow:inset 0 2px 0 #fff,0 3px 0 var(--edge)}
 .round-control:hover{filter:brightness(1.05)}.round-control:active{transform:translateY(2px);box-shadow:0 1px 0 var(--edge)}.round-control svg{width:20px;height:20px}
 .invite-control,.preview-badge{height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;border:2px solid var(--wood-deep);border-radius:11px;background:var(--grain-image),var(--wood);color:#fff3d0;font-weight:800;letter-spacing:.12em;box-shadow:0 3px 0 var(--wood-deep)}
+.watcher-count{height:40px;display:flex;align-items:center;gap:6px;padding:0 11px;border:2px solid var(--wood-deep);border-radius:11px;background:var(--parchment);color:var(--ink);font-weight:800;box-shadow:0 3px 0 var(--wood-deep)}.watcher-count svg{width:18px;height:18px}
+.menu-watchers{display:flex;align-items:flex-start;gap:8px;margin:0;padding:8px 10px;font-size:14px;font-weight:700;overflow-wrap:anywhere}.menu-watchers svg{flex:none;width:18px;height:18px}.message b svg{width:14px;height:14px;vertical-align:-2px}
+.watch-bar{grid-column:1/-1;align-self:center;justify-self:center;display:flex;align-items:center;gap:14px;padding:10px 14px;border:2px solid var(--edge);border-radius:14px;background:var(--parchment);color:var(--ink);box-shadow:0 4px 0 #2b180880}.watch-bar>svg{flex:none;width:26px;height:26px}.watch-bar span{display:grid;gap:2px}.watch-bar b{font-size:16px}.watch-bar small{font-size:13px;color:var(--ink-soft)}.watch-bar button{min-height:44px;display:flex;align-items:center;gap:6px;white-space:nowrap}.watch-bar button svg{width:18px;height:18px}
 .invite-control svg{width:15px;height:15px}.preview-badge{letter-spacing:0}
 .board-tools{position:absolute;left:12px;top:64px;z-index:5;display:flex;flex-direction:column;gap:6px}
 .board-tools button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:11px;background:#0d4f85a6;color:#fff;touch-action:manipulation}
@@ -114,12 +129,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .table-hand{position:relative;min-width:0;height:112px;display:flex;align-items:flex-end;gap:10px;container-type:inline-size}
 .hand-card{--w:72px;--h:100px;--step:9px;position:relative;flex:0 1 calc(var(--w) + var(--extra,0)*var(--step));min-width:44px;height:var(--h);padding:0;border:0;background:none;border-radius:10px;touch-action:manipulation}
 .hand-card .resource-card,.card-underlay{position:absolute;bottom:0;width:calc(100% - var(--extra,0)*var(--step));height:var(--h);border:4px solid #fff8e4;border-radius:10px;outline:1.5px solid #2b1808;background:radial-gradient(circle at 50% 38%,#ffffff55,transparent 60%),linear-gradient(var(--resource),var(--resource-2))}
-.hand-card .resource-card{right:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;box-shadow:0 3px 5px #0005;transition:transform .14s ease-out}
-.card-underlay{right:calc(var(--i)*var(--step));box-shadow:none}
+.hand-card .resource-card{right:calc(var(--free,0)*var(--step));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;box-shadow:0 3px 5px #0005;transition:transform .14s ease-out}
+.card-underlay{right:calc((var(--i) + var(--free,0))*var(--step));box-shadow:none}
 .hand-card .card-underlay:nth-of-type(1){z-index:0}.hand-card .card-underlay{z-index:calc(0 - var(--i))}.hand-card{isolation:isolate}
 .hand-card .resource-glyph,.hand-card .resource-card>svg{width:40px;height:40px;filter:drop-shadow(0 2px 0 #0004)}
 .hand-card small{font-size:11px;font-weight:800;text-shadow:0 1px 0 #0007}
-.stack-count{position:absolute;right:-5px;top:-9px;z-index:2;min-width:27px;height:27px;padding:0 5px;display:grid;place-items:center;border:2px solid #2b1808;border-radius:14px;background:#fff;color:#2b1808;font-size:15px;font-weight:900}
+.stack-count{position:absolute;right:calc(var(--free,0)*var(--step,0px) - 5px);top:-9px;z-index:2;min-width:27px;height:27px;padding:0 5px;display:grid;place-items:center;border:2px solid #2b1808;border-radius:14px;background:#fff;color:#2b1808;font-size:15px;font-weight:900}
 @media(hover:hover) and (pointer:fine){.hand-card:hover .resource-card{transform:translateY(-10px)}}
 .hand-card:focus-visible{outline:3px solid #fff}
 /* Tips explain a control before it is pressed. */
@@ -128,7 +143,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 @media(hover:hover) and (pointer:fine){[data-tip]:hover:before{opacity:1;visibility:visible;transition:opacity .12s .35s,visibility 0s .35s}.is-trading [data-tip]:before,.selected[data-tip]:before{display:none}}
 .action-button[data-tip]:before{bottom:calc(100% + 50px)}
 [data-tip]:focus-visible:before{opacity:1;visibility:visible}
-.hand-card[data-empty] .resource-card,.hand-card[data-empty] .stack-count{visibility:hidden}.hand-card[data-empty]:after{content:"";position:absolute;inset:0;border:2px dashed #ffffff80;border-radius:10px}
+.hand-card[data-empty] .resource-card,.hand-card[data-empty] .stack-count{visibility:hidden}
 .progress-stack{margin-left:6px}
 .empty-hand{align-self:center;color:#ffe9bd;font-weight:700}
 .hand-warning{position:absolute;left:0;bottom:calc(100% + 8px);padding:4px 10px;border-radius:9px;background:var(--no);border:2px solid var(--no-dark);color:#fff;font-size:12px;font-weight:700;white-space:nowrap}
@@ -207,8 +222,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .get>svg,.get .trade-way>svg{color:var(--yes-dark)}.give>svg,.give .trade-way>svg{color:var(--no)}
 .resource-bundle{display:flex;flex-wrap:wrap;gap:4px}.resource-bundle i{display:flex;align-items:center;gap:2px;height:26px;padding:0 6px 0 4px;border:2px solid #fff8e4;outline:1px solid #2b180899;border-radius:6px;background:linear-gradient(var(--resource),var(--resource-2));color:#fff;font-style:normal}.resource-bundle svg{width:17px;height:17px}.resource-bundle b{font-size:13px;text-shadow:0 1px 1px #000a}
 .offer-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}.offer-actions button{height:42px;display:grid;place-items:center;align-content:center;gap:1px;font-size:10.5px;font-weight:800;padding:0;border:2px solid var(--yes-dark);border-radius:9px;background:var(--yes);color:#fff;box-shadow:0 3px 0 var(--yes-dark)}.offer-actions .edit{background:var(--blue);border-color:var(--blue-dark);box-shadow:0 3px 0 var(--blue-dark)}.offer-actions .no{background:var(--no);border-color:var(--no-dark);box-shadow:0 3px 0 var(--no-dark)}.offer-actions button:disabled{filter:grayscale(1);opacity:.5}.offer-actions svg{width:17px;height:17px;stroke-width:3.500}
+.table-offer{position:relative;overflow:hidden}.offer-time{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--player);transform:scaleX(var(--left));transform-origin:left;transition:transform .5s linear}
+.offer-clock{min-width:20px;text-align:right;font-size:12px;font-weight:800;color:var(--ink-soft);font-variant-numeric:tabular-nums}.offer-clock.low{color:#c3220f}
+.offer-take{width:100%;min-height:42px;margin-top:8px;padding:4px 10px 4px 6px;display:flex;align-items:center;gap:8px;border:2px solid var(--yes-dark);border-radius:9px;background:var(--yes);color:#fff;font-weight:800;font-size:13px;text-align:left;box-shadow:0 3px 0 var(--yes-dark);animation:take-in .22s ease-out}.offer-take span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.offer-take i{flex:none;width:26px;height:26px;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;font-style:normal;font-size:12px;text-shadow:0 1px 1px #000a}.offer-take svg{width:18px;height:18px;stroke-width:4}@keyframes take-in{from{opacity:0;transform:scale(.94)}}
+.offer-waiting{display:block;margin-top:8px;font-size:12px;font-weight:700;color:#1f6b2c}
+.offer-actions [aria-pressed=true]{opacity:1;filter:none;box-shadow:inset 0 0 0 2px #fff;transform:translateY(2px)}
+.offer-actions .yes[aria-pressed=true]:disabled{background:var(--yes-dark);border-color:#1c4f13;color:#fff}
+.table-offer.declined .offer-line,.table-offer.declined .edit,.table-offer.declined header .avatar{opacity:.55}.table-offer.declined{background:#e9dcc0}
 .offer-missing{display:block;margin-top:8px;font-size:11px;color:#a3260f;font-weight:700}
-.offer-replies{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.offer-replies span{display:flex;align-items:center;gap:3px;font-weight:900}.offer-replies i{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;color:#fff;font-style:normal;font-size:11px;text-shadow:0 1px 1px #000a}.offer-replies svg{width:16px;height:16px;color:var(--no);stroke-width:4}.offer-replies .no i{opacity:.5}
+.offer-replies{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.offer-replies span{display:flex;align-items:center;gap:3px;font-weight:900}.offer-replies i{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;color:#fff;font-style:normal;font-size:11px;text-shadow:0 1px 1px #000a}.offer-replies svg{width:16px;height:16px;color:var(--no);stroke-width:4}.offer-replies .accepted svg{color:#1f7a2f}.offer-replies .declined i{opacity:.5}
 
 /* Trading: rises from the hand, which stays in view. What you get comes down, what you give goes up. */
 .trade-panel{position:absolute;left:12px;bottom:calc(100% + 10px);z-index:12;width:min(520px,calc(100% - 24px));max-height:calc(var(--sheet-height) - 150px);overflow-y:auto;padding:10px 12px 12px;border:3px solid var(--edge);border-radius:16px;background:var(--parchment);box-shadow:0 5px 0 var(--wood-deep),0 14px 30px #0006;animation:rise .2s ease-out}
@@ -260,12 +282,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .dev-list small{font-size:12px;line-height:1.3;flex:1}.dev-list em{padding:3px 12px;border-radius:9px;background:var(--yes);color:#fff;font-size:12px;font-weight:800;font-style:normal;box-shadow:0 2px 0 var(--yes-dark)}.dev-list button:disabled em{background:none;box-shadow:none;color:var(--ink-soft);padding-inline:0}.dev-list .stack-count{right:-6px;top:-8px}
 .hand-card .progress-card .progress-art{width:44px;height:44px}.hand-card .progress-kinds~small{font-size:9.500px;letter-spacing:-.03em}.progress-stack small{line-height:1.05}.progress-kinds{display:grid;grid-template-columns:repeat(2,auto);place-content:center;gap:2px}.hand-card .progress-kinds .progress-art{width:min(25px,calc(var(--w)*.4));height:min(25px,calc(var(--w)*.4))}.progress-kinds .progress-art:last-child:nth-child(odd){grid-column:1/-1;justify-self:center}.hand-card .progress-kinds:has(:nth-child(5)) .progress-art{width:19px;height:19px}
 .card-reveal{grid-area:1/1;position:relative;z-index:60;display:grid;place-items:center;pointer-events:none}
-.reveal-card{display:grid;justify-items:center;gap:12px;perspective:800px;animation:reveal-rise 2.6s cubic-bezier(.3,0,.1,1) both}
-.reveal-card>small{width:max-content;max-width:min(280px,90vw);padding:6px 12px;border:2px solid var(--edge);border-radius:10px;background:var(--parchment);font-size:13px;font-weight:700;text-align:center;animation:reveal-text .25s ease-out .85s backwards}
+.reveal-card{display:grid;justify-items:center;gap:12px;animation:reveal-text .12s ease-out}.reveal-fly{display:block;perspective:800px}
+.reveal-card>small{width:max-content;max-width:min(280px,90vw);padding:6px 12px;border:2px solid var(--edge);border-radius:10px;background:var(--parchment);font-size:13px;font-weight:700;text-align:center;animation:reveal-text .25s ease-out .85s backwards;transition:opacity .15s}.reveal-card.leaving>small{opacity:0}
 .reveal-turn{position:relative;display:block;width:150px;transform-style:preserve-3d;animation:reveal-turn .5s ease-in-out .4s backwards}.reveal-turn>*{backface-visibility:hidden}
 .reveal-turn .progress-face{box-shadow:0 10px 26px #0008}.reveal-turn .progress-face b{font-size:16px}
 .reveal-back{position:absolute;inset:0;border:4px solid #fff8e4;border-radius:11px;outline:1.5px solid #2b1808;transform:rotateY(180deg);background:repeating-linear-gradient(45deg,#8a5cc0 0 10px,#7a4db0 10px 20px)}
-@keyframes reveal-rise{0%{opacity:0;transform:translateY(36vh) scale(.45)}15%,85%{opacity:1;transform:none}100%{opacity:0;transform:translateY(36vh) scale(.45)}}
 @keyframes reveal-turn{from{transform:rotateY(180deg)}}@keyframes reveal-text{from{opacity:0}}
 .empty-panel{padding:22px;text-align:center;color:var(--ink-soft)}.empty-panel svg{margin:0 auto 8px}
 .dev-selection{margin-top:18px;padding-top:14px;border-top:2px solid #d9bf8b}.dev-resource-options{display:flex;gap:9px;margin:12px 0}.dev-resource-options button[aria-pressed=true]{outline:4px solid var(--gold-dark)}.dev-selection .primary{display:flex;align-items:center;gap:8px;padding:8px 20px}

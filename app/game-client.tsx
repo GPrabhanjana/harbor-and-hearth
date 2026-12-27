@@ -3,20 +3,22 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MAP_SIZES, MAP_SHAPES, MAP_SIZE_KEYS, MAP_SHAPE_KEYS, recommendMap, type MapSize, type MapShape } from "@/lib/game";
 import { RoomClient, type Connection } from "@/lib/room-client";
+import { STARTED } from "@/lib/room-host";
 import { createRoom, forgetRoom, joinRoom, newToken, openLink, savedRoom, type Entry, type RoomLink } from "@/lib/room-link";
 import {useCompactLayout,useAppViewport} from "./use-mobile";
 import {useBoardCamera} from "./use-board-camera";
 import {segmentDistance} from "@/lib/board-camera";
-import { handEntries, changeTradeQuantity, tradeDraftState, bankDeal, CARD_STAGGER_MS } from "@/lib/ui-state";
-import { DICE_MS } from "@/lib/motion";
+import { changeTradeQuantity, tradeDraftState, bankDeal, CARD_STAGGER_MS } from "@/lib/ui-state";
+import { DICE_MS, SLIDE_MS } from "@/lib/motion";
 import { awardsBetween, type AwardChange } from "@/lib/sounds";
-import { useTableMotion } from "./table-motion";
+import { useTableMotion, without, type Held } from "./table-motion";
 import { useSeaside, useSoundLevel, useSounds } from "./table-sound";
 import { CardReveal, PROGRESS_CARDS, ProgressArt, ProgressFace } from "./progress-cards";
 import { HomeScene } from "./home-scene";
+import { SeaWaves } from "./sea-life";
 import { Dialog as AccessibleDialog, Popover as AccessiblePopover } from "radix-ui";
-import { Anchor, ArrowDown, ArrowLeftRight as Trade, ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, ChevronsRight, Copy, Crown, DoorOpen, Flag, Hammer, Hand, Hourglass, Landmark, Layers, Maximize, Menu, MessageCircle, Minus, Pencil, Plus, RotateCcw, Route, Send, Shield, Sparkles, Swords, Timer, Users, Volume2, VolumeX, X } from "lucide-react";
-import { applyAction, foundingCapacity, resolveSeven, createBoard, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength, scaledProgressDeck, shuffle, type Board, type GameState, type Inventory, type PublicState, type Resource } from "@/lib/game";
+import { Anchor, ArrowDown, ArrowLeftRight as Trade, ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, ChevronsRight, Copy, Crown, DoorOpen, Eye, Flag, Hammer, Hand, Hourglass, Landmark, Layers, Maximize, Menu, MessageCircle, Minus, Pencil, Plus, RotateCcw, Route, Send, Shield, Sparkles, Swords, Timer, Users, Volume2, VolumeX, X } from "lucide-react";
+import { applyAction, automaticDiscardLimit, discardLimit, DISCARD_LIMITS, OFFER_MS, foundingCapacity, resolveSeven, createBoard, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength, scaledProgressDeck, shuffle, type Board, type GameState, type Inventory, type PublicState, type Resource } from "@/lib/game";
 
 const RESOURCES: Resource[] = ["lumber", "brick", "grain", "wool", "ore"];
 const resourceMeta: Record<Resource, { label: string; color: string }> = {
@@ -31,7 +33,7 @@ export default function GameClient() {
   useSounds();
   useAppViewport();
   const [session,setSession]=useState<Session|null>(null),[game,setGame]=useState<PublicState|null>(null),[screen,setScreen]=useState<"home"|"join">("home");
-  const [name,setName]=useState(""),[joinCode,setJoinCode]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[toast,setToast]=useState("");
+  const [name,setName]=useState(""),[joinCode,setJoinCode]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[toast,setToast]=useState(""),[watchCode,setWatchCode]=useState("");
   const [connection,setConnection]=useState<Connection>("connecting"),[detail,setDetail]=useState(""),[reachable,setReachable]=useState(true),[saved,setSaved]=useState<Session|null>(null);
   const client=useRef<RoomClient|null>(null),linkRef=useRef<RoomLink|null>(null),gameRef=useRef<PublicState|null>(null),entryLock=useRef(false),entryKeys=useRef<Record<string,string>>({});
   useEffect(()=>{
@@ -61,10 +63,12 @@ export default function GameClient() {
       key||=newToken();
       // Kept until the host answers, so trying again takes the same seat instead of a second one.
       entryKeys.current[code]=key;try{localStorage.setItem(entryStorageKey,key);}catch{}
-      persist(await joinRoom(code,name,key,seat));forgetKey();
+      persist(await joinRoom(code,name,key,seat,undefined,watchCode===code));forgetKey();setWatchCode("");
     }catch(e){
       const refused=(e as {status?:number}).status;
       if(refused===409)forgetKey();
+      // The room is real but the game has begun, so the same button now offers a seat at the side.
+      setWatchCode(refused===STARTED?code:"");
       setError(!(e instanceof Error)?"Could not connect":join&&!refused&&!savedRoom(code)?e.message+". Check the code, and that the host has the game open.":e.message);
     }finally{entryLock.current=false;setBusy(false);}
   };
@@ -77,7 +81,7 @@ export default function GameClient() {
     // A room just created or joined already has its link; a saved one is reopened, here or from the host.
     const link=linkRef.current?.code===session.code?linkRef.current:openLink(session.code);linkRef.current=link;
     const transport=new RoomClient(session,gameRef.current?.code===session.code?gameRef.current:null,{
-      state:state=>{if(!state.players.some(p=>p.id===state.me))return;gameRef.current=state;setGame(state);},
+      state:state=>{if(![...state.players,...(state.spectators||[])].some(p=>p.id===state.me))return;gameRef.current=state;setGame(state);},
       connection:(value,reason)=>{setConnection(value);setDetail(reason);},busy:setBusy,error:setError,
       recovered:type=>{if(type==="leave"){if(gameRef.current?.status==="lobby")forgetSeat(session.code);returnHome();}},
       ended:message=>{forgetSeat(session.code);returnHome();setError(message);}
@@ -111,14 +115,14 @@ export default function GameClient() {
       returnHome();return;
     }
     if(!await act("leave"))return;
-    if(game?.status==="lobby")forgetSeat(session.code);
+    if(game?.status==="lobby"||game&&!game.players.some(p=>p.id===game.me))forgetSeat(session.code);
     returnHome();
   };
   const resume=()=>{if(saved){setError("");history.replaceState({},"","?room="+saved.code);setSession(saved);}};
 
   const connectionNotice=session&&connection!=="connected"?<div className="connection-banner" role="status"><span className="connection-dot"/>{connection==="connecting"?"Connecting…":(detail||"Reconnecting")+" · your seat is saved"}<button onClick={()=>void client.current?.synchronize()}>Retry</button><button onClick={returnHome}>Home</button></div>:session&&!reachable?<div className="connection-banner" role="status"><span className="connection-dot"/>New players can't join right now. Reconnecting…</div>:null;
   if(session&&!game)return <LoadingScreen code={session.code} hosting={savedRoom(session.code)!=null} problem={error||(connection==="connecting"?"":detail||"Still looking for the table")} retry={()=>void client.current?.synchronize()} home={returnHome}/>;
-  if(!game||!session)return <Landing screen={screen} setScreen={setScreen} name={name} setName={setName} joinCode={joinCode} setJoinCode={setJoinCode} createRoom={()=>enter(false)} joinRoom={()=>enter(true)} busy={busy} error={error} saved={saved} resume={resume}/>;
+  if(!game||!session)return <Landing screen={screen} setScreen={setScreen} name={name} setName={setName} joinCode={joinCode} setJoinCode={setJoinCode} createRoom={()=>enter(false)} joinRoom={()=>enter(true)} busy={busy} error={error} saved={saved} resume={resume} watch={!!watchCode&&watchCode===joinCode}/>;
   const disabled=busy||connection!=="connected";
   return <>{connectionNotice}{game.status==="lobby"?<Lobby game={game} act={act} leave={leave} busy={disabled} error={error} toast={toast} setToast={setToast}/>:<GameTable game={game} act={act} busy={disabled} error={error} clearError={()=>setError("")} leave={leave}/>}</>;
 }
@@ -168,9 +172,9 @@ function buyBlocked(game: PublicState, kind: Buy): string | null {
 function tradeBlocked(game: PublicState): string | null {
   if (game.status === "finished") return "The game is over";
   if (game.stage === "setup") return "Trading opens after everyone has placed their starting pieces";
-  if (game.players[game.turnIndex]?.id !== game.me) return "On another player's turn you can only answer their offers";
   if (Object.keys(game.pendingDiscards || {}).length) return "Waiting for discards";
-  return game.mustMoveRobber ? "Move the raider first" : game.stage !== "action" ? "Roll the dice first, then trade" : null;
+  const active = game.players[game.turnIndex], mine = active?.id === game.me;
+  return game.mustMoveRobber ? mine ? "Move the raider first" : `Wait for ${active?.name} to move the raider` : game.stage !== "action" ? mine ? "Roll the dice first, then trade" : `Wait for ${active?.name} to roll, then you can offer a trade` : null;
 }
 
 function turnPrompt(game: PublicState, mode: BuildMode, buying: boolean) {
@@ -193,6 +197,9 @@ function turnCue(game: PublicState, mode: BuildMode): "board" | "buttons" | "wai
   return game.mustMoveRobber || game.stage === "setup" || mode ? "board" : "buttons";
 }
 
+/** Stands in for a hand of cards while someone is only watching. */
+const ONLOOKER: PublicState["players"][number] = { id: "", name: "", color: "#2f86b8", joinedAt: 0, lastSeen: 0, connected: true, resources: empty(), devCards: [], playedDev: false, army: 0, victoryCards: 0, roadsLeft: 0, settlementsLeft: 0, citiesLeft: 0, resourceCount: 0, devCardCount: 0 };
+
 function GameTable({ game, act, busy, error = "", clearError, leave, preview = false, resetPreview }: {
   game: PublicState; act: TableAction; busy: boolean; error?: string; clearError: () => void;
   leave: () => void; preview?: boolean; resetPreview?: (shape?: string, size?: string) => void;
@@ -200,7 +207,7 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
   const [mode, setMode] = useState<BuildMode>(null), [buying, setBuying] = useState(false);
   const compact=useCompactLayout();
   const table=useRef<HTMLElement>(null),layer=useRef<HTMLDivElement>(null);
-  const {held,lit,fresh,roll,settling}=useTableMotion(game,table,layer);
+  const {held,reveal,lit,fresh,roll,settling}=useTableMotion(game,table,layer);
 
   const [robberChoice,setRobberChoice]=useState<{tile:string;victims:string[]}|null>(null);
   const [panel, setPanel] = useState<"trade" | "cards" | "rules" | null>(null);
@@ -223,7 +230,7 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
     finally { discardLock.current = false; }
   };
   const finishDiscard = useCallback(() => { setDiscardReceipt(null); if (preview) void act("previewNextDiscard"); }, [preview,act]);
-  const me = game.players.find(p => p.id === game.me)!, active = game.players[game.turnIndex];
+  const seated = game.players.find(p => p.id === game.me), watching = !seated, me = seated || ONLOOKER, active = game.players[game.turnIndex];
   const myTurn = active?.id === game.me, setup = game.stage === "setup";
   useEffect(() => { clearMode(); setPanel(null); setCounterId(null); }, [game.turnIndex, game.mustMoveRobber, game.settings.mapShape, game.settings.mapSize]);
   useEffect(()=>{setRobberChoice(null);},[game.turnIndex,game.mustMoveRobber]);
@@ -274,13 +281,14 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
   const canEnd = myTurn && game.stage === "action" && !game.mustMoveRobber && !waitingDiscards;
   // Seats run clockwise from the player after you, so you are always last: nearest your own hand.
   const seat = game.players.findIndex(p=>p.id===game.me), seats = [...game.players.slice(seat+1),...game.players.slice(0,seat+1)];
-  const players = <PlayerSeats game={game} seats={seats} held={held.players}/>, bank = <BankRow game={game}/>;
-  const chat = <section className="table-chat" aria-label="Game log and chat"><div className="table-log" ref={logs} onScroll={event => { const el=event.currentTarget; followLog.current=el.scrollHeight-el.scrollTop-el.clientHeight<40; }}>{game.log.map(item => <div key={item.id} className={item.kind === "chat" ? "message" : "game-event"} style={{"--player":game.players.find(p => p.id === item.playerId)?.color} as any}>{item.kind === "chat" && <b>{game.players.find(p => p.id === item.playerId)?.name}</b>}<span>{item.text}</span></div>)}</div><form className="table-compose" onSubmit={e => { e.preventDefault(); sendChat(); }}><input aria-label="Table chat" value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Say something…" maxLength={220}/><button aria-label="Send message" disabled={!chatText.trim() || busy}><Send/></button></form></section>;
-  const trading = panel === "trade" && !discardOpen;
+  const players = <PlayerSeats game={game} seats={seats} held={held}/>, bank = <BankRow game={game}/>;
+  const chat = <section className="table-chat" aria-label="Game log and chat"><div className="table-log" ref={logs} onScroll={event => { const el=event.currentTarget; followLog.current=el.scrollHeight-el.scrollTop-el.clientHeight<40; }}>{game.log.map(item => <div key={item.id} className={item.kind === "chat" ? "message" : "game-event"} style={{"--player":game.players.find(p => p.id === item.playerId)?.color} as any}>{item.kind === "chat" && <b>{game.players.find(p => p.id === item.playerId)?.name || <><Eye aria-label="Watching"/> {item.name}</>}</b>}<span>{item.text}</span></div>)}</div><form className="table-compose" onSubmit={e => { e.preventDefault(); sendChat(); }}><input aria-label="Table chat" value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Say something…" maxLength={220}/><button aria-label="Send message" disabled={!chatText.trim() || busy}><Send/></button></form></section>;
+  const trading = panel === "trade" && !discardOpen && !watching, spectators = game.spectators || [];
   const selecting = !!mode && !(game.freeRoads > 0);
   const cue = settling ? "" : turnCue(game,mode), prompt = turnPrompt(game,mode,buying);
-  return <main ref={table} className={`table-shell ${trading ? "is-trading" : ""}`} style={{"--me":me.color} as any}>
+  return <main ref={table} className={`table-shell ${trading ? "is-trading" : ""} ${watching ? "is-watching" : ""}`} style={{"--me":me.color} as any}>
     <div className="table-sea" inert={discardOpen}>
+      <SeaWaves/>
       <BoardView board={game.board!} game={game} onSelect={move} interactive={myTurn && !settling && !waitingDiscards && !busy && game.status === "playing"} buildMode={mode} lit={lit} fresh={fresh}/>
       <TradeOffers game={game} act={act} busy={busy} onCounter={counterTrade}/>
       <DiceTray dice={game.dice} roll={roll}/>
@@ -290,18 +298,20 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
       <AccessiblePopover.Trigger asChild><button className="round-control" aria-label="Game menu" title="Menu"><Menu/></button></AccessiblePopover.Trigger>
       <button className="round-control table-help" aria-label="How to play" title="How to play" onClick={() => setPanel("rules")}><BookOpen/></button>
       {preview ? <span className="preview-badge">Practice</span> : <button className="invite-control" title="Copy invite link" onClick={() => void copyInvite()}><span>{game.code}</span><Copy/></button>}
+      {!compact && spectators.length > 0 && <span className="watcher-count" title={`Watching: ${spectators.map(s=>s.name).join(", ")}`} aria-label={`${spectators.length} watching: ${spectators.map(s=>s.name).join(", ")}`}><Eye/>{spectators.length}</span>}
     </nav>
     <AccessiblePopover.Portal><AccessiblePopover.Content className="table-menu popover-menu" side="bottom" align="start" sideOffset={8} collisionPadding={12} aria-label="Game menu" onCloseAutoFocus={event=>{if(panel)event.preventDefault();}}>
       {preview && <><label>Island<select aria-label="Preview island shape" value={game.settings.mapShape} onChange={e => resetPreview?.(e.target.value, game.settings.mapSize)}>{MAP_SHAPE_KEYS.map(s=><option key={s} value={s}>{MAP_SHAPES[s].label}</option>)}</select></label><label>Size<select aria-label="Preview island size" value={game.settings.mapSize} onChange={e => resetPreview?.(game.settings.mapShape, e.target.value)}>{MAP_SIZE_KEYS.map(s=><option key={s} value={s}>{MAP_SIZES[s].label} · {MAP_SIZES[s].tiles} · {MAP_SIZES[s].players}p</option>)}</select></label><button disabled={waitingDiscards} onClick={() => { void act("previewSeven"); setMenu(false); }}><Layers/>Try a seven</button><button onClick={() => { resetPreview?.(game.settings.mapShape, game.settings.mapSize); setMenu(false); }}><RotateCcw/>Reset practice</button></>}
       {compact && !preview && <button onClick={() => { setMenu(false); void copyInvite(); }}><Copy/>Copy invite · {game.code}</button>}
       <SoundControl/>
-      <button onClick={() => { setPanel("rules"); setMenu(false); }}><BookOpen/>How to play</button><button onClick={leave}><DoorOpen/>{preview ? "Main menu" : "Leave table"}</button>
+      {spectators.length > 0 && <p className="menu-watchers"><Eye/><span>Watching: {spectators.map(s=>s.name).join(", ")}</span></p>}
+      <button onClick={() => { setPanel("rules"); setMenu(false); }}><BookOpen/>How to play</button><button onClick={leave}><DoorOpen/>{preview ? "Main menu" : watching ? "Stop watching" : "Leave table"}</button>
     </AccessiblePopover.Content></AccessiblePopover.Portal>
     </AccessiblePopover.Root>
     {compact ? <header className="table-top" inert={discardOpen}>{bank}<button className="round-control social-toggle" aria-label="Log and chat" title="Log and chat" aria-expanded={social} onClick={() => setSocial(!social)}><MessageCircle/></button>{players}</header>
       : <aside className="table-side" aria-label="Log, bank and players" inert={discardOpen}>{chat}{bank}{players}</aside>}
     <footer className="table-tray" inert={discardOpen}>
-      {trading && <TradePanel game={game} me={me} offerGive={offerGive} offerReceive={offerReceive} setOfferGive={setOfferGive} setOfferReceive={setOfferReceive} counterOfferId={counterId} act={async(type:string,data:any)=>{const ok=await act(type,data);if(ok&&type==="offerTrade")setNotice({text:"Offer sent to the table"});return ok;}} busy={busy} close={()=>setPanel(current=>current==="trade"?null:current)}/>}
+      {trading && <TradePanel game={game} me={me} offerGive={offerGive} offerReceive={offerReceive} setOfferGive={setOfferGive} setOfferReceive={setOfferReceive} counterOfferId={counterId} act={async(type:string,data:any)=>{const ok=await act(type,data);if(ok&&type==="offerTrade")setNotice({text:myTurn?"Offer sent to the table":`Offer sent to ${active?.name}`});return ok;}} busy={busy} close={()=>setPanel(current=>current==="trade"?null:current)}/>}
       <div className={`turn-ribbon ${myTurn ? "mine" : ""}`} key={active?.id} style={{"--player":active?.color} as any}>
         {cue && <span className={`turn-cue ${cue}`} key={prompt} aria-hidden="true">{cue==="board"?<ArrowUp/>:cue==="buttons"?<ArrowDown/>:<Hourglass/>}</span>}
         <span className="turn-text" role="status"><b>{myTurn ? "Your turn" : `${active?.name}'s turn`}</b><small>{prompt}</small></span>
@@ -309,15 +319,16 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
         {buying && <button className="ribbon-yes" data-own-sound disabled={busy} onClick={buyCard} aria-label="Buy the progress card"><Check/>Buy</button>}
         {(buying || selecting) && <button className="ribbon-no" onClick={clearMode} aria-label="Cancel"><X/>Cancel</button>}
       </div>
-      <ResourceHand resources={me.resources} incoming={held.mine} progress={me.devCardCount} cards={[...me.devCards,...Array(me.victoryCards).fill("victory")]} onTrade={giveCard} onProgress={()=>{clearMode();setPanel("cards");}}/>
+      {watching ? <div className="watch-bar"><Eye/><span><b>You are watching</b><small>Everyone's cards stay hidden. You can chat.</small></span><button className="secondary" onClick={leave}><DoorOpen/>Leave</button></div> : <>
+      <ResourceHand limit={discardLimit(game)} key={game.me} resources={me.resources} held={held} progress={me.devCardCount} cards={[...me.devCards,...Array(me.victoryCards).fill("victory")]} onTrade={giveCard} onProgress={()=>{clearMode();setPanel("cards");}}/>
       <div className="action-bar" role="group" aria-label="Actions">
-        <button className={`action-button action-trade ${trading ? "selected" : ""}`} aria-label={noTrade?"Trade, unavailable: "+noTrade:"Trade"} data-tip={noTrade||"Trade with players or the bank"} aria-disabled={!!noTrade&&!trading} aria-pressed={trading} onClick={startTrade}><span className="action-icon"><Trade/></span><b>Trade</b></button>
+        <button className={`action-button action-trade ${trading ? "selected" : ""}`} aria-label={noTrade?"Trade, unavailable: "+noTrade:"Trade"} data-tip={noTrade||(myTurn?"Trade with players or the bank":`Offer ${active?.name} a trade`)} aria-disabled={!!noTrade&&!trading} aria-pressed={trading} onClick={startTrade}><span className="action-icon"><Trade/></span><b>Trade</b></button>
         <ActionButton kind="card" game={game} icon={<ProgressIcon/>} label="Card" stock={game.devDeck.length} active={buying} onClick={()=>choose("card")}/>
         <ActionButton kind="road" game={game} icon={<PieceIcon kind="road"/>} label="Road" stock={me.roadsLeft} active={mode === "road" || myTurn && setup && game.setupPending === "road"} onClick={()=>choose("road")}/>
         <ActionButton kind="settlement" game={game} icon={<PieceIcon kind="settlement"/>} label="Settlement" stock={me.settlementsLeft} active={mode === "settlement" || myTurn && setup && game.setupPending === "settlement"} onClick={()=>choose("settlement")}/>
         <ActionButton kind="city" game={game} icon={<PieceIcon kind="city"/>} label="City" stock={me.citiesLeft} active={mode === "city"} onClick={()=>choose("city")}/>
         <button className={`turn-button ${canRoll ? "roll" : ""}`} data-own-sound={canRoll || undefined} disabled={busy || !(canRoll || canEnd)} aria-label={canRoll ? "Roll the dice" : "End turn"} onClick={() => { clearMode(); void act(canRoll ? "roll" : "endTurn"); }}>{canRoll ? <span className="roll-dice" aria-hidden="true"><KenneyDie n={5}/><KenneyDie n={3}/></span> : <ChevronsRight/>}<b>{canRoll ? "Roll dice" : "End turn"}</b></button>
-      </div>
+      </div></>}
     </footer>
     <div className="flight-layer" ref={layer} aria-hidden="true">
       {RESOURCES.map(r=><span key={r} data-flight={r} className={`flight-card ${r}`}><ResourceGlyph resource={r}/></span>)}
@@ -325,10 +336,10 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
       {(["road","settlement","city"] as const).map(kind=><span key={kind} data-flight={kind} className="flight-piece"><PieceIcon kind={kind}/></span>)}
     </div>
     <CardNews game={game}/>
-    <CardReveal game={game}/>
+    <CardReveal shown={reveal}/>
     {compact && <AccessibleDialog.Root open={social && !discardOpen} onOpenChange={setSocial}><AccessibleDialog.Portal><AccessibleDialog.Overlay className="mobile-sheet-backdrop"/><AccessibleDialog.Content className="mobile-social-sheet" aria-describedby={undefined} onCloseAutoFocus={event=>{event.preventDefault();document.querySelector<HTMLButtonElement>(".social-toggle")?.focus();}}><header><AccessibleDialog.Title>Log and chat</AccessibleDialog.Title><button className="round-control social-close" aria-label="Close log and chat" onClick={() => setSocial(false)}><X/></button></header>{chat}</AccessibleDialog.Content></AccessibleDialog.Portal></AccessibleDialog.Root>}
-    {discardOpen && <DiscardDialog key={game.me} playerName={me.name} resources={me.resources} required={owed} receipt={discardReceipt} busy={busy} confirm={confirmDiscard} finished={finishDiscard} clock={game.settings.turnTimer} started={game.turnStartedAt}/>}
-    {panel === "cards" && !discardOpen && <CardsPanel me={me} game={game} act={act} busy={busy} close={() => setPanel(null)}/>}
+    {discardOpen && <DiscardDialog key={game.me} playerName={me.name} resources={me.resources} limit={discardLimit(game)} required={owed} receipt={discardReceipt} busy={busy} confirm={confirmDiscard} finished={finishDiscard} clock={game.settings.turnTimer} started={game.turnStartedAt}/>}
+    {panel === "cards" && !discardOpen && <CardsPanel me={{...me,devCards:without(me.devCards,held.cards),newDevCards:without(me.newDevCards||[],held.cards),victoryCards:Math.max(0,me.victoryCards-held.cards.filter(card=>card==="victory").length)}} game={game} act={act} busy={busy} close={() => setPanel(null)}/>}
     {robberChoice && game.mustMoveRobber && <Panel title="Take a card from…" icon={<Shield/>} close={()=>setRobberChoice(null)}><div className="victim-options">{robberChoice.victims.map(id=>{const p=game.players.find(p=>p.id===id)!;return <button key={id} data-own-sound disabled={busy} onClick={async()=>{if(await act("moveRobber",{tile:robberChoice.tile,victim:id}))setRobberChoice(null);}}><span className="avatar" style={{background:p.color}}>{p.name[0]}</span><b>{p.name}</b><Layers/>{p.resourceCount}<ChevronRight/></button>;})}</div></Panel>}
     {panel === "rules" && !discardOpen && <RulesPanel game={game} close={() => setPanel(null)}/>}
     {game.status === "finished" && <div className="winner-card"><Crown/><h2>{game.players.find(p => p.id === game.winnerId)?.name} wins!</h2><p>{scoreOf(game, game.winnerId!)} points</p><button className="primary" onClick={leave}>Back to menu</button></div>}
@@ -344,17 +355,17 @@ function SoundControl() {
     <input type="range" min={0} max={100} step={5} aria-label="Sound volume" value={audible ? Math.round(volume * 100) : 0} onChange={event => setVolume(Number(event.target.value) / 100)}/>
   </div>;
 }
-function PlayerSeats({game,seats,held}:{game:PublicState;seats:PublicState["players"];held:Record<string,number>}) {
+function PlayerSeats({game,seats,held}:{game:PublicState;seats:PublicState["players"];held:Held}) {
   const roads=useMemo(()=>Object.fromEntries(game.players.map(p=>[p.id,roadLength(game,p.id)])),[game]);
-  const active=game.players[game.turnIndex];
+  const active=game.players[game.turnIndex],limit=discardLimit(game);
   return <div className="table-players" data-count={seats.length}>{seats.map(p=>{
-    const cards=Math.max(0,p.resourceCount-(held[p.id]||0)), points=scoreOf(game,p.id), discard=game.pendingDiscards?.[p.id];
+    const cards=Math.max(0,p.resourceCount-(held.players[p.id]||0)), progress=Math.max(0,p.devCardCount-(held.decks[p.id]||0)), points=scoreOf(game,p.id)-(p.id===game.me?held.cards.filter(card=>card==="victory").length:0), discard=game.pendingDiscards?.[p.id];
     return <div className={`table-player ${p.id===active?.id?"current":""} ${p.id===game.me?"me":""}`} key={p.id} data-player={p.id} style={{"--player":p.color} as any}>
       <span className="player-badge"><span className="avatar" style={{background:p.color}}>{p.name[0]}<i className={p.connected?"online":"offline"}/></span><b className="player-points" title={`${points} of ${game.settings.targetPoints} points`} aria-label={`${points} of ${game.settings.targetPoints} points`}>{points}</b></span>
       <div className="player-info"><strong><span>{p.name}</span>{p.id===game.me&&<small>you</small>}</strong>
         {discard?<span className="player-discarding"><Layers/>Discarding {discard}</span>:<span className="player-stats">
-          <i className={cards>7?"stat risk":"stat"} title={cards>7?`${cards} resource cards: a 7 costs half`:`${cards} resource cards`} aria-label={`${cards} resource cards`}><Layers/>{cards}</i>
-          <i className="stat" title={`${p.devCardCount} progress cards`} aria-label={`${p.devCardCount} progress cards`}><Sparkles/>{p.devCardCount}</i>
+          <i className={cards>limit?"stat risk":"stat"} title={cards>limit?`${cards} resource cards: a 7 costs half`:`${cards} resource cards`} aria-label={`${cards} resource cards`}><Layers/>{cards}</i>
+          <i className="stat" title={`${progress} progress cards`} aria-label={`${progress} progress cards`}><Sparkles/>{progress}</i>
           <i className={`stat award ${game.largestArmyOwner===p.id?"held":""}`} title={`${p.army} knights played${game.largestArmyOwner===p.id?", largest army +2":""}`} aria-label={`${p.army} knights played${game.largestArmyOwner===p.id?", largest army":""}`}><Swords/>{p.army}</i>
           <i className={`stat award ${game.longestRoadOwner===p.id?"held":""}`} title={`Longest route ${roads[p.id]}${game.longestRoadOwner===p.id?", longest road +2":""}`} aria-label={`Longest route ${roads[p.id]}${game.longestRoadOwner===p.id?", longest road":""}`}><Route/>{roads[p.id]}</i>
         </span>}
@@ -386,7 +397,7 @@ function PieceIcon({kind,color}: {kind: "road" | "settlement" | "city";color?:st
   return <svg viewBox="0 0 40 40" className="piece-icon" style={{color}} aria-hidden="true">{kind === "road" ? <><path d="M6 27.5 30 10l6 8.5L12 36Z"/><path className="road-sheen" d="m12 27.5 17-12.5"/></> : kind === "settlement" ? <><path d="M6 17h28v17H6Z"/><path d="M3 20 20 5l17 15Z"/><path className="piece-door" d="M17 34V25h7v9Z"/></> : <><path d="M23 10h12v24H23Z"/><path d="m21 10 8-8 8 8Z"/><path d="M4 19 15 9l11 10v15H4Z"/><path className="piece-door" d="M12 34V24h6v10ZM29 16h4v5h-4Z"/></>}</svg>;
 }
 
-function Landing({ screen, setScreen, name, setName, joinCode, setJoinCode, createRoom, joinRoom, busy, error, saved, resume }: any) {
+function Landing({ screen, setScreen, name, setName, joinCode, setJoinCode, createRoom, joinRoom, busy, error, saved, resume, watch }: any) {
   const sound = useSoundLevel(); useSeaside();
   const dialog = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -421,7 +432,7 @@ function Landing({ screen, setScreen, name, setName, joinCode, setJoinCode, crea
       {screen==="home"&&error&&<p className="menu-error" role="alert">{error}</p>}
     </section>
     <footer className="title-footer" inert={screen!=="home"}><span>Built by <a href="https://gprabhanjana.netlify.app" target="_blank" rel="noopener noreferrer">prabhanjana</a></span></footer>
-    {screen === "join" && <div className="modal-backdrop"><section ref={dialog} className="welcome-card" role="dialog" aria-modal="true" aria-labelledby="welcome-title"><form onSubmit={event=>{event.preventDefault();if(!busy)void joinRoom();}}><button type="button" className="modal-x" onClick={()=>setScreen("home")} aria-label="Close"><X/></button><h2 id="welcome-title">Join room</h2><label>Your name<input name="playerName" autoFocus value={name} maxLength={20} autoComplete="nickname" onChange={e=>setName(e.target.value)} placeholder="Name"/></label><label>Six-character code<input className="code-input" value={joinCode} maxLength={6} onChange={e=>setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))} placeholder="H3ARTH"/></label>{error&&<p className="form-error" role="alert">{error}</p>}<button className="primary full" disabled={busy} type="submit">{busy?"Connecting…":"Join room"}<ArrowRight/></button></form></section></div>}
+    {screen === "join" && <div className="modal-backdrop"><section ref={dialog} className="welcome-card" role="dialog" aria-modal="true" aria-labelledby="welcome-title"><form onSubmit={event=>{event.preventDefault();if(!busy)void joinRoom();}}><button type="button" className="modal-x" onClick={()=>setScreen("home")} aria-label="Close"><X/></button><h2 id="welcome-title">Join room</h2><label>Your name<input name="playerName" autoFocus value={name} maxLength={20} autoComplete="nickname" onChange={e=>setName(e.target.value)} placeholder="Name"/></label><label>Six-character code<input className="code-input" value={joinCode} maxLength={6} onChange={e=>setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))} placeholder="H3ARTH"/></label>{error&&<p className={watch?"form-note":"form-error"} role="alert">{error}</p>}<button className="primary full" disabled={busy} type="submit">{busy?"Connecting…":watch?"Watch game":"Join room"}{watch?<Eye/>:<ArrowRight/>}</button></form></section></div>}
   </main>;
 }
 
@@ -452,6 +463,18 @@ export function BoardShowcase() {
   const [error, setError] = useState("");
   const gameRef = useRef(game);
   const reset = (shape = "classic", size = "standard") => { const next = makePreview(shape,size); gameRef.current=next; setGame(next); setError(""); };
+  // Nobody else is here to answer, so the other two do: yes if they have the cards.
+  const answers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => { const pending = answers; return () => pending.current.forEach(clearTimeout); }, []);
+  const answerFor = (id: string) => {
+    answers.current.forEach(clearTimeout);
+    answers.current = gameRef.current.players.filter(p => p.id !== gameRef.current.me).map((p, i) => setTimeout(() => {
+      const next = structuredClone(gameRef.current), offer = next.offers.find(o => o.id === id);
+      if (!offer || offer.target && offer.target !== p.id) return;
+      try { applyAction(next as unknown as GameState, p.id, RESOURCES.every(r => p.resources[r] >= offer.receive[r]) ? "acceptTrade" : "rejectTrade", { offer: id }); } catch { return; }
+      next.revision++; gameRef.current = next; setGame(next);
+    }, 1400 + i * 1300));
+  };
   const act: TableAction = async (type, data = {}) => {
     try {
       const next = structuredClone(gameRef.current);
@@ -462,7 +485,9 @@ export function BoardShowcase() {
       if (type === "previewNextDiscard" || type === "previewSeven" || type === "roll") next.me = next.pendingDiscards?.[next.me] ? next.me : Object.keys(next.pendingDiscards || {})[0] || next.players[next.turnIndex].id;
       if (type === "endTurn") next.me = next.players[next.turnIndex].id;
       next.players.forEach(p => { p.resourceCount=RESOURCES.reduce((n,r)=>n+p.resources[r],0); p.devCardCount=p.devCards.length+p.victoryCards; });
-      next.revision++; gameRef.current=next; setGame(next); setError(""); return true;
+      next.revision++; gameRef.current=next; setGame(next); setError("");
+      if (type === "offerTrade") answerFor(next.offers.at(-1)!.id);
+      return true;
     } catch (e) { setError(e instanceof Error ? e.message : "Move unavailable"); return false; }
   };
   return <GameTable key={game.createdAt} game={game} act={act} busy={false} error={error} clearError={() => setError("")} leave={() => { location.href="/"; }} preview resetPreview={reset}/>;
@@ -474,7 +499,7 @@ function Lobby({ game, act, leave, busy, error, toast, setToast }: any) {
   const inlandSpots = foundingCapacity(previewBoard);
   const fitsInlandSetup = inlandSpots >= game.players.length * 2;
   const copy = async () => { try{await navigator.clipboard.writeText(location.href);setToast("Invite link copied");}catch{setToast("Room code: "+game.code);}setTimeout(()=>setToast(""),2200); };
-  return <main className="lobby-page"><header><div className="brand"><Logo /><span>Harbor <i>&</i> Hearth</span></div><button className="quiet danger" onClick={leave}><DoorOpen /> Leave room</button></header><section className="lobby-wrap"><div className="lobby-main"><h1>Lobby</h1><p className="sub">Share the code to invite players.{owner&&" Keep this tab open: the game runs in it."}</p><button className="invite-code" onClick={copy}><span>ROOM CODE</span><b>{game.code}</b><Copy /></button><div className="seat-grid">{Array.from({ length: 8 }).map((_, i) => { const p = game.players[i]; return p ? <div className="seat occupied" key={p.id}><div className="avatar large" style={{ background: p.color }}>{p.name[0].toUpperCase()}<i className={p.connected?"online":"offline"} /></div><div><strong>{p.name}</strong><span>{p.id === game.ownerId ? "Owner" : p.connected ? "Connected" : "Disconnected"}</span></div>{p.id === game.ownerId && <Crown />}{owner && p.id !== game.me && <button type="button" className="seat-remove" aria-label={"Remove "+p.name} title={"Remove "+p.name} disabled={busy} onClick={()=>act("removePlayer",{player:p.id})}><X/></button>}</div> : <div className="seat open" key={i}><div className="empty-seat"><Users /></div><div><strong>Open seat</strong></div></div>})}</div></div><aside className="settings-card"><div className="settings-head"><Landmark /><div><p>Game settings</p>{!owner && <span>Only the owner can change these</span>}</div></div><LobbySelect label="Island size" value={game.settings.mapSize} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { mapSize: v })} options={MAP_SIZE_KEYS.map(s=>[s,`${MAP_SIZES[s].label} · ${MAP_SIZES[s].tiles} tiles · ${MAP_SIZES[s].players}p`])} /><MapShapePicker size={game.settings.mapSize} value={game.settings.mapShape||"classic"} disabled={!owner||busy} onChange={shape=>act("updateSettings",{mapShape:shape})}/><MapRecommendation size={game.settings.mapSize} players={game.players.length}/><LobbySelect label="Layout" value={game.settings.mapStyle || "balanced"} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { mapStyle: v })} hint={LAYOUT_HINTS[game.settings.mapStyle || "balanced"]} options={[["balanced","Balanced"],["classic","Spiral"],["wild","Wild"]]} /><LobbySelect label="Pace" value={game.settings.variant} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { variant: v })} hint={paceHint(game.settings)} options={[["classic","Classic · 10 points"],["swift","Swift · 8 points"],["generous","Generous · extra cards"]]} /><LobbySelect label="Clock" value={game.settings.turnTimer} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { turnTimer: +v })} options={[["0","No turn clock"],["90","90 seconds"],["120","2 minutes"],["180","3 minutes"]]} />{owner ? <button className="primary full start-game" disabled={busy || game.players.length < 2 || !fitsInlandSetup} onClick={() => act("start")}><Anchor /> Start game <ArrowRight /></button> : <div className="waiting-owner"><span /><p>Waiting for the owner to begin</p></div>}<p className="settings-foot" role="status">{!fitsInlandSetup ? `Only ${inlandSpots} inland starting spots; your crew needs ${game.players.length*2}. Choose a larger island or another shape.` : `${previewBoard.tiles.length} land · ${previewBoard.ports.length} harbors. Free starts inland; coastal settlements unlock afterward.`}</p></aside></section>{error && <div className="toast error"><X />{error}</div>}{toast && <div className="toast success"><Check />{toast}</div>}</main>;
+  return <main className="lobby-page"><header><div className="brand"><Logo /><span>Harbor <i>&</i> Hearth</span></div><button className="quiet danger" onClick={leave}><DoorOpen /> Leave room</button></header><section className="lobby-wrap"><div className="lobby-main"><h1>Lobby</h1><p className="sub">Share the code to invite players.{owner&&" Keep this tab open: the game runs in it."}</p><button className="invite-code" onClick={copy}><span>ROOM CODE</span><b>{game.code}</b><Copy /></button><div className="seat-grid">{Array.from({ length: 8 }).map((_, i) => { const p = game.players[i]; return p ? <div className="seat occupied" key={p.id}><div className="avatar large" style={{ background: p.color }}>{p.name[0].toUpperCase()}<i className={p.connected?"online":"offline"} /></div><div><strong>{p.name}</strong><span>{p.id === game.ownerId ? "Owner" : p.connected ? "Connected" : "Disconnected"}</span></div>{p.id === game.ownerId && <Crown />}{owner && p.id !== game.me && <button type="button" className="seat-remove" aria-label={"Remove "+p.name} title={"Remove "+p.name} disabled={busy} onClick={()=>act("removePlayer",{player:p.id})}><X/></button>}</div> : <div className="seat open" key={i}><div className="empty-seat"><Users /></div><div><strong>Open seat</strong></div></div>})}</div></div><aside className="settings-card"><div className="settings-head"><Landmark /><div><p>Game settings</p>{!owner && <span>Only the owner can change these</span>}</div></div><LobbySelect label="Island size" value={game.settings.mapSize} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { mapSize: v })} options={MAP_SIZE_KEYS.map(s=>[s,`${MAP_SIZES[s].label} · ${MAP_SIZES[s].tiles} tiles · ${MAP_SIZES[s].players}p`])} /><MapShapePicker size={game.settings.mapSize} value={game.settings.mapShape||"classic"} disabled={!owner||busy} onChange={shape=>act("updateSettings",{mapShape:shape})}/><MapRecommendation size={game.settings.mapSize} players={game.players.length}/><LobbySelect label="Layout" value={game.settings.mapStyle || "balanced"} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { mapStyle: v })} hint={LAYOUT_HINTS[game.settings.mapStyle || "balanced"]} options={[["balanced","Balanced"],["classic","Spiral"],["wild","Wild"]]} /><LobbySelect label="Pace" value={game.settings.variant} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { variant: v })} hint={paceHint(game.settings)} options={[["classic","Classic · 10 points"],["swift","Swift · 8 points"],["generous","Generous · extra cards"]]} /><LobbySelect label="Clock" value={game.settings.turnTimer} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { turnTimer: +v })} options={[["0","No turn clock"],["90","90 seconds"],["120","2 minutes"],["180","3 minutes"]]} /><DiscardLimitSetting game={game} disabled={!owner || busy} act={act}/>{owner ? <button className="primary full start-game" disabled={busy || game.players.length < 2 || !fitsInlandSetup} onClick={() => act("start")}><Anchor /> Start game <ArrowRight /></button> : <div className="waiting-owner"><span /><p>Waiting for the owner to begin</p></div>}<p className="settings-foot" role="status">{!fitsInlandSetup ? `Only ${inlandSpots} inland starting spots; your crew needs ${game.players.length*2}. Choose a larger island or another shape.` : `${previewBoard.tiles.length} land · ${previewBoard.ports.length} harbors. Free starts inland; coastal settlements unlock afterward.`}</p></aside></section>{error && <div className="toast error"><X />{error}</div>}{toast && <div className="toast success"><Check />{toast}</div>}</main>;
 }
 /** What each choice does, in one line. It stays on screen because phones have no hover. */
 const LAYOUT_HINTS: Record<string, string> = {
@@ -484,6 +509,15 @@ const LAYOUT_HINTS: Record<string, string> = {
 };
 const paceHint = ({ variant, targetPoints }: PublicState["settings"]) => `First to ${targetPoints} points wins. ` + (variant === "swift" ? "A shorter game." : variant === "generous" ? "Everyone starts with one extra card of each resource." : "The standard game.");
 function LobbySelect({ label, value, disabled, onChange, options, hint }: any) { const hintId = useId(); return <label className="lobby-select"><span>{label}</span><select aria-label={label} aria-describedby={hint ? hintId : undefined} value={String(value)} disabled={disabled} onChange={e => onChange(e.target.value)}>{options.map(([v,l]: string[]) => <option value={v} key={v}>{l}</option>)}</select>{hint && <small id={hintId}>{hint}</small>}</label>; }
+
+/** Follows the number of players until the owner turns that off and picks a number. */
+function DiscardLimitSetting({ game, disabled, act }: { game: PublicState; disabled: boolean; act: TableAction }) {
+  const limit = discardLimit(game), manual = !!game.settings.discardLimit, set = (discardLimit: number) => void act("updateSettings", { discardLimit });
+  return <div className="lobby-select discard-setting" role="group" aria-label="Discard limit"><span>Discard limit</span><div>
+    <label className="setting-switch"><input type="checkbox" role="switch" checked={!manual} disabled={disabled} onChange={event => set(event.target.checked ? 0 : limit)}/><i aria-hidden="true"/><span>Adjust to player count</span></label>
+    {manual && <span className="setting-stepper"><button type="button" aria-label="Lower the discard limit" disabled={disabled || limit <= DISCARD_LIMITS.min} onClick={() => set(limit - 1)}><Minus/></button><output aria-label="Discard limit">{limit}</output><button type="button" aria-label="Raise the discard limit" disabled={disabled || limit >= DISCARD_LIMITS.max} onClick={() => set(limit + 1)}><Plus/></button></span>}
+  </div><small>When a 7 is rolled, anyone holding more than {limit} cards discards half.</small></div>;
+}
 
 function MapShapePicker({size,value,onChange,disabled=false}:{size:MapSize;value:MapShape;onChange:(shape:MapShape)=>void;disabled?:boolean}){
   const boards=useMemo(()=>MAP_SHAPE_KEYS.map(shape=>({shape,board:createBoard(size,"SHAPE-PREVIEW","balanced",shape)})),[size]);
@@ -529,7 +563,7 @@ function ResourceCardFace({ resource, count }: { resource: Resource; count?: num
   return <div className={`resource-card ${resource}`} aria-hidden="true"><ResourceGlyph resource={resource}/><small>{resourceMeta[resource].label}</small>{count && count > 1 ? <b className="stack-count">×{count}</b> : null}</div>;
 }
 
-function DiscardDialog({playerName,resources,required,receipt,busy,confirm,finished,clock,started}:{clock:number;started:number;playerName:string;resources:Inventory;required:number;receipt:Inventory|null;busy:boolean;confirm:(cards:Inventory)=>Promise<boolean>;finished:()=>void}) {
+function DiscardDialog({limit,playerName,resources,required,receipt,busy,confirm,finished,clock,started}:{limit:number;clock:number;started:number;playerName:string;resources:Inventory;required:number;receipt:Inventory|null;busy:boolean;confirm:(cards:Inventory)=>Promise<boolean>;finished:()=>void}) {
   const [selected,setSelected]=useState<Inventory>(empty);
   const [sending,setSending]=useState(false),[failed,setFailed]=useState(false);
   const root=useRef<HTMLElement>(null),finish=useRef(finished);
@@ -573,7 +607,7 @@ function DiscardDialog({playerName,resources,required,receipt,busy,confirm,finis
     finally{setSending(false);}
   };
   return <div className="discard-backdrop"><section ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="discard-title" aria-describedby="discard-help" className={`discard-dialog ${receipt?"returning":""}`}>
-    <header><span className="discard-seven">{receipt?<Check/>:"7"}</span><div><small className="discard-owner">{playerName}</small><h2 id="discard-title">{receipt?"Cards returned":"Choose "+target.current+" to discard"}</h2><p id="discard-help">{receipt?"":"More than 7 resources · return half, rounded down"}</p></div>{clock>0&&!receipt&&<TurnTimer started={started} seconds={clock}/>}</header>
+    <header><span className="discard-seven">{receipt?<Check/>:"7"}</span><div><small className="discard-owner">{playerName}</small><h2 id="discard-title">{receipt?"Cards returned":"Choose "+target.current+" to discard"}</h2><p id="discard-help">{receipt?"":`More than ${limit} resources · return half, rounded down`}</p></div>{clock>0&&!receipt&&<TurnTimer started={started} seconds={clock}/>}</header>
     <div className="discard-destination" aria-hidden="true"><Landmark/><span>Supply</span></div>
     <div className="discard-cards">{RESOURCES.map((r,i)=><div className={`discard-choice ${chosen[r]?"selected":""}`} key={r} style={{"--delay":i*CARD_STAGGER_MS+"ms"} as any}>
       <button className={`mini-resource-card ${r}`} disabled={locked || total>=target.current || chosen[r]>=resources[r]} onClick={()=>change(r,1)} aria-label={`Discard one ${resourceMeta[r].label}; ${chosen[r]} selected, ${resources[r]} held`} title={resourceMeta[r].label}><ResourceGlyph resource={r}/><small className="held-count">{receipt?original.current[r]:resources[r]}</small>{chosen[r]>0 && <span className="selected-tick"><Check/></span>}</button>
@@ -587,19 +621,43 @@ function DiscardDialog({playerName,resources,required,receipt,busy,confirm,finis
 
 
 /** One stack per resource, in a fixed order, with its count. Cards still on their way leave an empty slot to land in. */
-function ResourceHand({resources,incoming,progress=0,cards=[],onTrade,onProgress}:{resources:Inventory;incoming?:Inventory;progress?:number;cards?:string[];onTrade?:(resource:Resource)=>void;onProgress?:()=>void}) {
-  const entries=handEntries(resources,true),total=RESOURCES.reduce((n,r)=>n+resources[r],0),kinds=[...new Set(cards)];
-  return <div className="table-hand" role="group" aria-label={`${total} resource cards in your hand`}>
-    {entries.map(({resource:r,key})=>{
-      const count=Math.max(0,resources[r]-(incoming?.[r]||0));
-      return <button key={key} data-hand={r} data-empty={count?undefined:""} className="hand-card" data-tip={`Trade ${resourceMeta[r].label}`} aria-label={`${resourceMeta[r].label}, ${resources[r]} ${resources[r]===1?"card":"cards"}, trade`} onClick={()=>onTrade?.(r)} style={{"--extra":Math.min(3,Math.max(0,count-1))} as any}>
-        {Array.from({length:Math.min(3,Math.max(0,count-1))},(_,i)=><i key={i} className={`card-underlay ${r}`} style={{"--i":i+1} as any}/>)}
-        <ResourceCardFace resource={r}/>{count>1&&<b className="stack-count">{count}</b>}
+/** When a stack opens, closes or widens, the others slide to their new places instead of jumping. */
+function useSlidingHand(hand: React.RefObject<HTMLDivElement | null>) {
+  const last = useRef<{ width: number; spots: Map<string, { left: number; face: number }> }>({ width: 0, spots: new Map() });
+  useLayoutEffect(() => {
+    const root = hand.current; if (!root) return;
+    const spots = new Map<string, { left: number; face: number }>(), before = last.current, still = before.width !== root.clientWidth || document.hidden || matchMedia("(prefers-reduced-motion:reduce)").matches;
+    for (const node of root.querySelectorAll<HTMLElement>("[data-hand]")) {
+      const now = { left: node.offsetLeft, face: node.querySelector<HTMLElement>(".resource-card")?.offsetWidth || 0 }, old = before.spots.get(node.dataset.hand!);
+      spots.set(node.dataset.hand!, now);
+      if (!old || still || (old.left === now.left && old.face === now.face)) continue;
+      // Start from where it is on screen, even halfway through an earlier slide.
+      const from = old.left + (parseFloat(getComputedStyle(node).translate) || 0) - now.left;
+      node.getAnimations().filter(motion => motion.id === "slide").forEach(motion => motion.cancel());
+      node.animate([{ translate: `${from}px 0`, scale: `${old.face && now.face ? old.face / now.face : 1} 1`, transformOrigin: "0 50%" }, { translate: "0px 0", scale: "1 1", transformOrigin: "0 50%" }], { id: "slide", duration: SLIDE_MS, easing: "cubic-bezier(.3,0,.1,1)" });
+    }
+    last.current = { width: root.clientWidth, spots };
+  });
+}
+function ResourceHand({limit=7,resources,held,progress=0,cards=[],onTrade,onProgress}:{limit?:number;resources:Inventory;held?:Held;progress?:number;cards?:string[];onTrade?:(resource:Resource)=>void;onProgress?:()=>void}) {
+  const hand=useRef<HTMLDivElement>(null);useSlidingHand(hand);
+  // `here` have landed. `room` also counts the cards in the air, whose places are already open.
+  const stacks=RESOURCES.map(r=>{const here=Math.max(0,resources[r]-(held?.mine[r]||0));return {r,here,room:Math.min(resources[r],here+(held?.coming[r]||0))};}).filter(stack=>stack.room);
+  const total=stacks.reduce((n,stack)=>n+stack.here,0),landed=without(cards,held?.cards||[]),kinds=[...new Set(landed)];
+  const drawn=Math.max(0,progress-(held?.cards.length||0)),space=Math.min(progress,drawn+(held?.comingCards||0));
+  // Until the new card lies on top, the stack stays where it was and the extra width is free on its right.
+  const fan=(here:number,room:number,most:number)=>{const extra=Math.min(most,room-1),under=Math.min(most,Math.max(0,here-1));return {under:Array.from({length:under},(_,i)=>i+1),style:{"--extra":extra,"--free":here?extra-under:0} as any};};
+  return <div className="table-hand" ref={hand} role="group" aria-label={`${total} resource cards in your hand`}>
+    {stacks.map(({r,here,room})=>{
+      const {under,style}=fan(here,room,3);
+      return <button key={r} data-hand={r} data-empty={here?undefined:""} disabled={!here} className="hand-card" data-tip={`Trade ${resourceMeta[r].label}`} aria-label={`${resourceMeta[r].label}, ${here} ${here===1?"card":"cards"}, trade`} onClick={()=>onTrade?.(r)} style={style}>
+        {under.map(i=><i key={i} className={`card-underlay ${r}`} style={{"--i":i} as any}/>)}
+        <ResourceCardFace resource={r}/>{here>1&&<b className="stack-count">{here}</b>}
       </button>;
     })}
-    {progress>0&&<button data-hand="progress" className="hand-card progress-stack" data-tip="See and play your progress cards" aria-label={`${progress} progress ${progress===1?"card":"cards"}, open${cards.length?": "+cards.map(card=>PROGRESS_CARDS[card].name).join(", "):""}`} onClick={onProgress} style={{"--extra":Math.min(2,progress-1)} as any}>{Array.from({length:Math.min(2,progress-1)},(_,i)=><i key={i} className="card-underlay progress-card" style={{"--i":i+1} as any}/>)}<div className={`resource-card progress-card ${kinds.length===1?"face-"+kinds[0]:""}`} aria-hidden="true">{kinds.length===1?<><ProgressArt card={kinds[0]}/><small>{PROGRESS_CARDS[kinds[0]].name}</small></>:kinds.length?<><span className="progress-kinds">{kinds.map(kind=><ProgressArt key={kind} card={kind}/>)}</span><small>Progress</small></>:<><Sparkles/><small>Progress</small></>}</div>{progress>1&&<b className="stack-count">{progress}</b>}</button>}
-    {!entries.length&&!progress&&<span className="empty-hand">Your cards will appear here</span>}
-    {total>7&&<span className="hand-warning" role="note" title={`If a 7 is rolled you discard ${Math.floor(total/2)} cards`}><b>{total}</b> cards · a 7 takes {Math.floor(total/2)}</span>}
+    {space>0&&<button data-hand="progress" data-empty={drawn?undefined:""} disabled={!drawn} className="hand-card progress-stack" data-tip="See and play your progress cards" aria-label={`${drawn} progress ${drawn===1?"card":"cards"}, open${landed.length?": "+landed.map(card=>PROGRESS_CARDS[card].name).join(", "):""}`} onClick={onProgress} style={fan(drawn,space,2).style}>{fan(drawn,space,2).under.map(i=><i key={i} className="card-underlay progress-card" style={{"--i":i} as any}/>)}<div className={`resource-card progress-card ${kinds.length===1?"face-"+kinds[0]:""}`} aria-hidden="true">{kinds.length===1?<><ProgressArt card={kinds[0]}/><small>{PROGRESS_CARDS[kinds[0]].name}</small></>:kinds.length?<><span className="progress-kinds">{kinds.map(kind=><ProgressArt key={kind} card={kind}/>)}</span><small>Progress</small></>:<><Sparkles/><small>Progress</small></>}</div>{drawn>1&&<b className="stack-count">{drawn}</b>}</button>}
+    {!stacks.length&&!space&&<span className="empty-hand">Your cards will appear here</span>}
+    {total>limit&&<span className="hand-warning" role="note" title={`If a 7 is rolled you discard ${Math.floor(total/2)} cards`}><b>{total}</b> cards · a 7 takes {Math.floor(total/2)}</span>}
   </div>;
 }
 
@@ -622,20 +680,31 @@ function AwardNews({ game }: { game: PublicState }) {
     </article>;
   })}</div>;
 }
+/** Every open offer, for everyone. Only those who may answer get buttons, and an answer can be changed until time runs out. */
 function TradeOffers({ game, act, onCounter, busy }: { game: PublicState; act: TableAction; busy:boolean; onCounter:(offer:PublicState["offers"][number])=>void }) {
-  const me = game.players.find(p=>p.id===game.me)!, active=game.players[game.turnIndex];
-  const offers = game.offers.filter(o => (!o.target || o.target === game.me || o.from === game.me) && !(o.rejectedBy || []).includes(game.me));
-  return <div className="table-offers">{offers.map(o => {
-    const mine = o.from === game.me, from=game.players.find(p=>p.id===o.from);
-    const missing=RESOURCES.filter(r=>me.resources[r]<o.receive[r]);
-    const open=game.stage==="action"&&!game.mustMoveRobber&&(active.id===game.me||o.from===active.id);
-    const others=game.players.filter(p=>p.id!==o.from&&(!o.target||o.target===p.id));
-    return <article className={`table-offer ${mine?"mine":""}`} key={o.id} style={{"--player":from?.color} as any}>
-      <header><span className="avatar" style={{background:from?.color}}>{from?.name[0]}</span><b>{mine ? "Your offer" : `${from?.name} offers`}</b>{mine && <button disabled={busy} className="round-control" title="Withdraw offer" aria-label="Withdraw offer" onClick={()=>act("cancelTrade",{offer:o.id})}><X/></button>}</header>
-      <div className="offer-line get"><ArrowDown/><small>You get</small><ResourceBundle inventory={mine?o.receive:o.give}/></div>
-      <div className="offer-line give"><ArrowUp/><small>You give</small><ResourceBundle inventory={mine?o.give:o.receive}/></div>
-      {mine?<div className="offer-replies">{others.map(p=>{const no=(o.rejectedBy||[]).includes(p.id);return <span key={p.id} className={no?"no":""} title={`${p.name}: ${no?"declined":"thinking"}`} aria-label={`${p.name}: ${no?"declined":"thinking"}`}><i style={{background:p.color}}>{p.name[0]}</i>{no?<X/>:"…"}</span>;})}</div>
-      :<><div className="offer-actions"><button className="yes" data-own-sound title={missing.length?"You do not have those cards":"Accept trade"} aria-label="Accept trade" disabled={busy||!open||missing.length>0} onClick={()=>act("acceptTrade",{offer:o.id})}><Check/><span>Accept</span></button><button className="edit" title="Change the offer" aria-label="Counteroffer" disabled={busy||!open} onClick={()=>onCounter(o)}><Pencil/><span>Change</span></button><button className="no" title="Decline trade" aria-label="Decline trade" disabled={busy} onClick={()=>act("rejectTrade",{offer:o.id})}><X/><span>Decline</span></button></div>{missing.length>0&&<small className="offer-missing">You have no spare {missing.map(r=>resourceMeta[r].label).join(" or ")}</small>}</>}
+  const me = game.players.find(p=>p.id===game.me), active=game.players[game.turnIndex], find=(id?:string|null)=>game.players.find(p=>p.id===id);
+  // Offers carry the host's time. Players' clocks can differ, so count from when this update arrived.
+  const skew = useMemo(()=>game.now?Date.now()-game.now:0,[game]), [now,setNow]=useState(Date.now);
+  useEffect(()=>{if(!game.offers.length)return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),500);return()=>clearInterval(timer);},[game.offers]);
+  const trading=game.stage==="action"&&!game.mustMoveRobber;
+  return <div className="table-offers">{game.offers.map(o => {
+    const left=o.createdAt+skew+OFFER_MS-now, from=find(o.from);
+    if(left<=0||!from)return null;
+    const mine=o.from===game.me, asked=game.players.filter(p=>p.id!==o.from&&(o.target?p.id===o.target:true)), accepted=o.acceptedBy||[], rejected=o.rejectedBy||[];
+    const forMe=!!me&&asked.some(p=>p.id===me.id), final=active?.id===game.me, yes=accepted.includes(game.me), no=rejected.includes(game.me);
+    const missing=forMe?RESOURCES.filter(r=>me.resources[r]<o.receive[r]):[], open=trading&&!busy, choose=mine&&final;
+    const title=mine?o.target?`You offer ${find(o.target)?.name}`:"Your offer":o.target&&!forMe?`${from.name} offers ${find(o.target)?.name}`:`${from.name} offers`;
+    const waiting=asked.filter(p=>!(choose&&accepted.includes(p.id))&&!(forMe&&asked.length===1));
+    return <article className={`table-offer ${mine?"mine":""} ${no?"declined":""} ${!mine&&!forMe?"onlooking":""}`} key={o.id} style={{"--player":from.color,"--left":left/OFFER_MS} as any} aria-label={title}>
+      <header><span className="avatar" style={{background:from.color}}>{from.name[0]}</span><b>{title}</b><span className={"offer-clock"+(left<=10_000?" low":"")} aria-label={`${Math.ceil(left/1000)} seconds left`}>{Math.ceil(left/1000)}</span>{mine && <button disabled={busy} className="round-control" title="Withdraw offer" aria-label="Withdraw offer" onClick={()=>act("cancelTrade",{offer:o.id})}><X/></button>}</header>
+      <div className="offer-line get"><ArrowDown/><small>{mine||forMe?"You get":"Wants"}</small><ResourceBundle inventory={forMe?o.give:o.receive}/></div>
+      <div className="offer-line give"><ArrowUp/><small>{mine||forMe?"You give":"Gives"}</small><ResourceBundle inventory={forMe?o.receive:o.give}/></div>
+      {choose&&accepted.map(id=>find(id)).filter(p=>!!p).map(p=><button key={p.id} className="offer-take" data-own-sound disabled={!open} onClick={()=>act("confirmTrade",{offer:o.id,player:p.id})}><i style={{background:p.color}}>{p.name[0]}</i><span>Trade with {p.name}</span><Check/></button>)}
+      {waiting.length>0&&<div className="offer-replies">{waiting.map(p=>{const said=accepted.includes(p.id)?"accepted":rejected.includes(p.id)?"declined":"thinking";return <span key={p.id} className={said} title={`${p.name}: ${said}`} aria-label={`${p.name}: ${said}`}><i style={{background:p.color}}>{p.name[0]}</i>{said==="accepted"?<Check/>:said==="declined"?<X/>:"…"}</span>;})}</div>}
+      {forMe&&yes&&<small className="offer-waiting" role="status">You accepted. {from.name} picks who to trade with.</small>}
+      {forMe&&<div className="offer-actions"><button className="yes" data-own-sound={final||undefined} title={missing.length?"You do not have those cards":"Accept trade"} aria-label="Accept trade" aria-pressed={yes} disabled={!open||yes||missing.length>0} onClick={()=>act("acceptTrade",{offer:o.id})}><Check/><span>{yes?"Accepted":"Accept"}</span></button><button className="edit" title="Change the offer" aria-label="Counteroffer" disabled={!open} onClick={()=>onCounter(o)}><Pencil/><span>Change</span></button><button className="no" title="Decline trade" aria-label="Decline trade" aria-pressed={no} disabled={busy||no} onClick={()=>act("rejectTrade",{offer:o.id})}><X/><span>{no?"Declined":"Decline"}</span></button></div>}
+      {missing.length>0&&<small className="offer-missing">You have no spare {missing.map(r=>resourceMeta[r].label).join(" or ")}</small>}
+      <i className="offer-time" aria-hidden="true"/>
     </article>;
   })}<AwardNews game={game}/></div>;
 }
@@ -671,7 +740,7 @@ function BoardView({ board, game, onSelect, interactive, buildMode, lit = [], fr
   const wantsRoad = game.stage === "setup" ? game.setupPending === "road" : buildMode === "road";
   const compact=useCompactLayout(), camera=useBoardCamera(board.width,board.height);
   const [candidate,setCandidate]=useState<{kind:"tile"|"vertex"|"edge";id:string}|null>(null);
-  const [portInfo,setPortInfo]=useState<string|null>(null);
+  const [portInfo,setPortInfo]=useState<string|null>(null); // The harbor whose rate is on show.
   useEffect(()=>{setCandidate(null);setPortInfo(null);},[game.turnIndex,game.stage,game.mustMoveRobber,buildMode,board.width,board.height]);
   useEffect(()=>{const cancel=(e:KeyboardEvent)=>{if(e.key==="Escape"){setCandidate(null);setPortInfo(null);}};window.addEventListener("keydown",cancel);return()=>window.removeEventListener("keydown",cancel);},[]);
   const select=(kind:"tile"|"vertex"|"edge",id:string)=>{setPortInfo(null);if(compact)setCandidate({kind,id});else onSelect(kind,id);};
@@ -697,9 +766,10 @@ function BoardView({ board, game, onSelect, interactive, buildMode, lit = [], fr
     const owned=game.buildings.some(building=>building.owner===game.me&&[e.a,e.b].includes(building.vertex));
     return {port,a,b,x:mx+dx/len*40,y:my+dy/len*40,owned,label:(port.kind==="any"?"3:1 any resource":"2:1 "+resourceMeta[port.kind].label)+(owned?" — your harbor":" — build on either linked corner")};
   });
-  const [portHover,setPortHover]=useState<string|null>(null);
+  const shownPort=harbors.find(h=>h.port.edge===portInfo),portAt=(vertex:string)=>harbors.find(h=>h.a.id===vertex||h.b.id===vertex);
+  const showPort=(edge:string)=>{setCandidate(null);setPortInfo(edge);};
   const choosing=choosingRaider||legalRoads.size+legalSettlements.size+legalCities.size>0;
-  const myColor=game.players.find(p=>p.id===game.me)!.color;
+  const myColor=game.players.find(p=>p.id===game.me)?.color;
   const candidateLegal=!!candidate && interactive && (candidate.kind==="tile" ? choosingRaider && candidate.id!==game.robberTile : candidate.kind==="edge" ? legalRoads.has(candidate.id) : legalSettlements.has(candidate.id)||legalCities.has(candidate.id));
   const selectionLabel=candidate?.kind==="tile"?"Move raider":candidate?.kind==="edge"?"Place road":buildMode==="city"?"Upgrade city":"Place settlement";
   return <><div className="board-tools" aria-label="Board view"><button aria-label="Zoom in" title="Zoom in" disabled={camera.zoom>=4} onClick={camera.zoomIn}><Plus/></button><button aria-label="Zoom out" title="Zoom out" disabled={camera.zoom<=1} onClick={camera.zoomOut}><Minus/></button><button aria-label="Fit whole island" title="Fit whole island" onClick={camera.fit}><Maximize/></button></div><div className="board-scroll"><svg ref={camera.svg} {...camera.handlers} onClickCapture={touchSelect} className={"board-svg"+(choosing?" choosing":"")} data-map-size={board.tiles.length} data-zoom={camera.zoom} viewBox={camera.viewBox} role="group" aria-label="Island board">
@@ -714,15 +784,15 @@ function BoardView({ board, game, onSelect, interactive, buildMode, lit = [], fr
         {tileSelectable && <g className="ghost-raider" transform={raiderSpot(tile)}><RaiderPiece/></g>}
       </g>;
     })}</g>
-    <g className="ports" aria-hidden="true">{harbors.map(({port,a,b,x,y,owned})=><g className={"harbor"+(owned?" owned":"")+(portHover===port.edge?" linked":"")} key={port.edge}>
+    <g className="ports" aria-hidden="true">{harbors.map(({port,a,b,x,y,owned})=><g className={"harbor"+(owned?" owned":"")+(portInfo===port.edge?" linked":"")} key={port.edge}>
       <circle className="harbor-node-ring" cx={a.x} cy={a.y} r="7"/><circle className="harbor-node-ring" cx={b.x} cy={b.y} r="7"/><path className="harbor-pier" d={`M${a.x} ${a.y}L${x} ${y}L${b.x} ${b.y}`}/></g>)}</g>
     <g className="roads">{board.edges.map(e => { const a = vertices.get(e.a)!, b = vertices.get(e.b)!, road = game.roads.find(r => r.edge === e.id), p = road && game.players.find(x => x.id === road.owner), selectable = legalRoads.has(e.id); return <g key={e.id} data-spot={e.id} data-own-sound={selectable && !compact || undefined} className={(selectable ? "edge-selectable" : "")+(fresh.includes(e.id)?" fresh":"")+(candidate?.id===e.id?" selected-target":"")} role={selectable ? "button" : undefined} tabIndex={selectable ? 0 : undefined} aria-label={selectable ? "Legal road position" : undefined} onClick={() => selectable && select("edge", e.id)} onKeyDown={event => { if (selectable && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); select("edge", e.id); } }}>{selectable && <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="edge-outline"/>}<line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="edge-hit"/>{selectable && <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="edge-touch-hit"/>}{road && <><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="road-shadow"/><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="road-piece" style={{ stroke: p?.color }}/><line x1={a.x} y1={a.y-1.6} x2={b.x} y2={b.y-1.6} className="road-sheen"/></>}</g>})}</g>
-    <g className="buildings">{board.vertices.map(v => { const b = game.buildings.find(x => x.vertex === v.id), p = b && game.players.find(x => x.id === b.owner), selectable = legalSettlements.has(v.id) || legalCities.has(v.id), label = buildMode === "city" ? "Upgrade this settlement to a city" : "Legal settlement position"; return <g key={v.id} data-spot={v.id} data-own-sound={selectable && !compact || undefined} transform={"translate(" + v.x + " " + v.y + ")"} className={(selectable ? "vertex-selectable"+(b?" upgradable":"") : "")+(fresh.includes(v.id)?" fresh":"")+(candidate?.id===v.id?" selected-target":"")} role={selectable ? "button" : undefined} tabIndex={selectable ? 0 : undefined} aria-label={selectable ? label : undefined} onClick={() => selectable && select("vertex", v.id)} onKeyDown={event => { if (selectable && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); select("vertex", v.id); } }}>{selectable && <circle r="18" className="vertex-outline"/>}<circle r="18" className="vertex-hit"/>{b && <BuildingPiece kind={b.kind} color={p?.color}/>}{selectable && <><g className="ghost-piece"><BuildingPiece kind={b ? "city" : "settlement"} color={myColor}/></g>{b && <path className="upgrade-arrow" d="M0-38 9-28H4v8h-8v-8h-5Z"/>}</>}</g>})}</g>
+    <g className="buildings">{board.vertices.map(v => { const b = game.buildings.find(x => x.vertex === v.id), p = b && game.players.find(x => x.id === b.owner), selectable = legalSettlements.has(v.id) || legalCities.has(v.id), label = buildMode === "city" ? "Upgrade this settlement to a city" : "Legal settlement position"; return <g key={v.id} data-spot={v.id} data-own-sound={selectable && !compact || undefined} transform={"translate(" + v.x + " " + v.y + ")"} className={(selectable ? "vertex-selectable"+(b?" upgradable":"") : "")+(fresh.includes(v.id)?" fresh":"")+(candidate?.id===v.id?" selected-target":"")+(!choosing&&portAt(v.id)?" harbor-corner":"")} role={selectable ? "button" : undefined} tabIndex={selectable ? 0 : undefined} aria-label={selectable ? label : undefined} onClick={() => { const port=portAt(v.id); if(selectable)select("vertex", v.id); else if(port&&!choosing)showPort(port.port.edge); }} onKeyDown={event => { if (selectable && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); select("vertex", v.id); } }}>{selectable && <circle r="18" className="vertex-outline"/>}<circle r="18" className="vertex-hit"/>{b && <BuildingPiece kind={b.kind} color={p?.color}/>}{selectable && <><g className="ghost-piece"><BuildingPiece kind={b ? "city" : "settlement"} color={myColor}/></g>{b && <path className="upgrade-arrow" d="M0-38 9-28H4v8h-8v-8h-5Z"/>}</>}</g>})}</g>
     {game.robberTile && (()=>{const tile=board.tiles.find(t=>t.id===game.robberTile);return tile&&<g className={"raider"+(choosingRaider?" lifted":"")} aria-hidden="true" style={{transform:raiderSpot(tile,"px")}}><RaiderPiece/></g>;})()}
   </svg>
   {/* Boats rock on a layer of their own, so the board under them is not redrawn. */}
-  <svg className={"boats"+(choosing?" passive":"")} data-map-size={board.tiles.length} viewBox={camera.viewBox} role="group" aria-label="Harbors">{harbors.map(({port,x,y,owned,label},i)=><g key={port.edge} className={"harbor harbor-"+port.kind+(owned?" owned":"")} transform={`translate(${x} ${y})`}><title>{label}</title>
-    <g className="harbor-marker" tabIndex={0} role="button" aria-label={label} onPointerEnter={()=>setPortHover(port.edge)} onPointerLeave={()=>setPortHover(null)} onFocus={()=>setPortHover(port.edge)} onBlur={()=>setPortHover(null)} onClick={()=>{setCandidate(null);setPortInfo(label);}} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setCandidate(null);setPortInfo(label);}}}><rect className="harbor-hitbox" x="-22" y="-32" width="56" height="50"/><g className="harbor-boat" style={{"--i":i} as any}><path className="harbor-hull" d="M-21 5Q0 18 21 5L16 15H-16Z"/><path className="harbor-sail" d="M-2 3V-23L14 1Z"/><line className="harbor-mast" x1="-2" y1="-25" x2="-2" y2="7"/></g><circle className="harbor-badge" cx="18" cy="-15" r="16"/><text className="harbor-ratio" x="18" y="-18">{port.kind==="any"?"3:1":"2:1"}</text>{port.kind==="any"?<text className="harbor-any" x="18" y="-7">↔</text>:<g transform="translate(18 -7) scale(.22)" className="harbor-resource"><ResourceSymbol resource={port.kind}/></g>}</g></g>)}</svg></div>{candidateLegal && <div className="board-confirm" role="group" aria-label="Confirm board placement"><button className="round-control" aria-label="Cancel placement" onClick={()=>setCandidate(null)}><X/></button><button className="primary" data-own-sound onClick={()=>{const chosen=candidate!;setCandidate(null);onSelect(chosen.kind,chosen.id);}}><Check/><span>Confirm<small>{selectionLabel}</small></span></button></div>}{portInfo && <div className="board-port-info" role="status"><Anchor/><span>{portInfo}</span><button className="round-control" aria-label="Close harbor information" onClick={()=>setPortInfo(null)}><X/></button></div>}</>;
+  <svg className={"boats"+(choosing?" passive":"")} data-map-size={board.tiles.length} viewBox={camera.viewBox} role="group" aria-label="Harbors">{harbors.map(({port,x,y,owned,label},i)=><g key={port.edge} className={"harbor harbor-"+port.kind+(owned?" owned":"")} transform={`translate(${x} ${y})`}>
+    <g className="harbor-marker" tabIndex={0} role="button" aria-label={label} onClick={()=>showPort(port.edge)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();showPort(port.edge);}}}><rect className="harbor-hitbox" x="-22" y="-32" width="56" height="50"/><g className="harbor-boat" style={{"--i":i} as any}><path className="harbor-hull" d="M-21 5Q0 18 21 5L16 15H-16Z"/><path className="harbor-sail" d="M-2 3V-23L14 1Z"/><line className="harbor-mast" x1="-2" y1="-25" x2="-2" y2="7"/></g><circle className="harbor-badge" cx="18" cy="-15" r="16"/><text className="harbor-ratio" x="18" y="-18">{port.kind==="any"?"3:1":"2:1"}</text>{port.kind==="any"?<text className="harbor-any" x="18" y="-7">↔</text>:<g transform="translate(18 -7) scale(.22)" className="harbor-resource"><ResourceSymbol resource={port.kind}/></g>}</g></g>)}</svg></div>{candidateLegal && <div className="board-confirm" role="group" aria-label="Confirm board placement"><button className="round-control" aria-label="Cancel placement" onClick={()=>setCandidate(null)}><X/></button><button className="primary" data-own-sound onClick={()=>{const chosen=candidate!;setCandidate(null);onSelect(chosen.kind,chosen.id);}}><Check/><span>Confirm<small>{selectionLabel}</small></span></button></div>}{shownPort && <div className="board-port-info" role="status"><Anchor/><span>{shownPort.label}</span><button className="round-control" aria-label="Close harbor information" onClick={()=>setPortInfo(null)}><X/></button></div>}</>;
 }
 
 const raiderSpot=(tile:Board["tiles"][number],unit="")=>`translate(${tile.x+(tile.number?22:0)}${unit},${tile.y-(tile.number?6:0)}${unit})`;
@@ -745,14 +815,14 @@ function TradePanel({ game, me, offerGive, offerReceive, setOfferGive, setOfferR
   },[]);
   const done=()=>{setOfferGive(empty());setOfferReceive(empty());close();};
   return <section ref={root} className="trade-panel" aria-label="Trade composer">
-    <header><b>{counter ? `Answer ${game.players.find((p:any)=>p.id===counter.from)?.name}` : "Trade"}</b><small>Tap cards to add them</small><button className="round-control" onClick={close} aria-label="Close trade" title="Close"><X/></button></header>
+    <header><b>{counter ? `Answer ${game.players.find((p:any)=>p.id===counter.from)?.name}` : myTurn ? "Trade" : `Offer ${active?.name} a trade`}</b><small>Tap cards to add them</small><button className="round-control" onClick={close} aria-label="Close trade" title="Close"><X/></button></header>
     <fieldset className="trade-grid" disabled={busy}>
       <TradeCardPicker way="get" title="You get" value={offerReceive} set={setOfferReceive} blocked={offerGive}/>
       <TradeCardPicker way="give" title="You give" value={offerGive} set={setOfferGive} limits={me.resources} blocked={offerReceive} rates={myTurn&&!counter?rates:undefined}/>
     </fieldset>
     <div className="trade-bottom"><span className="trade-validation" role="status">{bankHint||reason}</span>
-      {!counter&&<button className="trade-confirm bank" data-own-sound disabled={busy||!canBank} title="Swap with the bank straight away" onClick={async()=>{if(await act("bankTrade",{give:offerGive,receive:offerReceive}))done();}}><Landmark/>Bank{bank.earned>1&&` · get ${bank.earned}`}</button>}
-      <button className="trade-confirm players" disabled={busy||!canPost} onClick={async()=>{if(await act("offerTrade",{give:offerGive,receive:offerReceive,target:counter?.from||null}))done();}}>{counter?<Send/>:<Users/>}{counter?"Send counteroffer":"Offer to players"}</button></div>
+      {!counter&&myTurn&&<button className="trade-confirm bank" data-own-sound disabled={busy||!canBank} title="Swap with the bank straight away" onClick={async()=>{if(await act("bankTrade",{give:offerGive,receive:offerReceive}))done();}}><Landmark/>Bank{bank.earned>1&&` · get ${bank.earned}`}</button>}
+      <button className="trade-confirm players" disabled={busy||!canPost} onClick={async()=>{if(await act("offerTrade",{give:offerGive,receive:offerReceive,target:counter?.from||(myTurn?null:active.id)}))done();}}>{counter||!myTurn?<Send/>:<Users/>}{counter?"Send counteroffer":myTurn?"Offer to players":`Offer to ${active?.name}`}</button></div>
   </section>;
 }
 function TradeCardPicker({ way, title, value, set, limits, blocked, rates }: {way:"get"|"give";title:string;value:Inventory;set:React.Dispatch<React.SetStateAction<Inventory>>;limits?:Inventory;blocked:Inventory;rates?:Record<Resource,number>}) {
@@ -786,6 +856,7 @@ function CardsPanel({ me, game, act, close, busy }: any) {
   </Panel>;
 }
 function RulesPanel({ close, game }: {close: () => void; game: PublicState}) {
+  const limit = discardLimit(game);
   const sections = [
     {id:"setup", icon:<Flag/>, title:"Starting settlements", content:<>
       <ol><li>Place a settlement on a glowing junction, then a road on one of its adjoining highlighted edges.</li><li>Everyone places once, then again in reverse order. Both free settlements must touch three land tiles: no coast or harbor starts.</li><li>Leave at least one empty junction between every pair of settlements, including your own. Your second settlement gives one resource from each neighboring productive tile.</li></ol>
@@ -802,9 +873,10 @@ function RulesPanel({ close, game }: {close: () => void; game: PublicState}) {
       <p>Each player has 15 roads, 5 settlements, and 4 cities. Upgrading a settlement returns that piece to your supply. The small number on a button shows pieces remaining, and the tiny cards under its name light up once you hold them.</p>
     </>},
     {id:"trade", icon:<Trade/>, title:"Player offers & counteroffers", content:<>
-      <ol><li>Press Trade, or a card in your hand. The trade opens above your hand.</li><li>Tap cards in You get and You give to add them. Use − to take one back.</li><li>Press Offer to players. Offers appear over the sea, where others can accept, change or decline.</li></ol>
-      <p>Only the active player may start an offer. Others may counter an open offer from that player, even though it is not their turn. Accepting immediately exchanges the cards; posting does not reserve them.</p>
-      <p>Both sides must contain cards, and the same resource cannot appear on both sides. You can only give cards you hold. A new offer replaces your previous offer; offers close at the end of the turn or when their owner can no longer pay.</p>
+      <ol><li>Press Trade, or a card in your hand. The trade opens above your hand.</li><li>Tap cards in You get and You give to add them. Use − to take one back.</li><li>Press Offer to players. Offers appear over the sea, where others can accept, change or decline.</li><li>Everyone who accepts shows up on your offer. Press the player you want to trade with. Nothing changes hands until you do.</li></ol>
+      <p>On someone else’s turn, press Trade to make an offer to them. Everyone can see it, but only they can answer, and their yes completes the trade.</p>
+      <p>You can change your answer while an offer is up, even after declining. Offers do not reserve cards.</p>
+      <p>Both sides must contain cards, and the same resource cannot appear on both sides. You can only give cards you hold. A new offer replaces your previous offer. Offers close after {OFFER_MS/1000} seconds, at the end of the turn, or when their owner can no longer pay.</p>
       <p>Every offer is written from your side: the green arrow is what you get, the red arrow is what you give.</p>
     </>},
     {id:"harbor", icon:<Anchor/>, title:"Harbors & supply exchanges", content:<>
@@ -814,7 +886,8 @@ function RulesPanel({ close, game }: {close: () => void; game: PublicState}) {
       <p>You can mix resources in one trade: four timber and four clay buy any two other cards. You must be in your action phase, and the bank must still hold what you choose.</p>
     </>},
     {id:"seven", icon:<Shield/>, title:"Seven, discarding & the raider", content:<>
-      <p>Seven is a risk threshold, not a hard hand limit. You may hold more than seven cards. Only a rolled 7 makes everyone with more than seven resource cards discard half, rounded down: 8 or 9 cards means discard 4; 10 or 11 means discard 5.</p>
+      <p>You may hold any number of cards. Only a rolled 7 makes everyone with more than {limit} resource cards discard half, rounded down: {limit+1} cards means discard {Math.floor((limit+1)/2)}.</p>
+      <p>The limit is {automaticDiscardLimit(4)} for up to 4 players, {automaticDiscardLimit(6)} for 5 or 6, and {automaticDiscardLimit(8)} for 7 or 8, unless the room owner sets another number.</p>
       <ol><li>Choose exactly the required number in the discard window. Use + and − to adjust, then confirm.</li><li>After all discards, the active player clicks a different land tile to move the raider.</li><li>If opponents there have cards, select whom to steal one random resource from. With one eligible opponent, the choice is automatic.</li></ol>
       <p>The raider blocks production on its tile. A Knight moves the raider but does not trigger discards. Progress cards never count toward your resource-card limit.</p>
       {game.settings.friendlyRobber && <p>Friendly raider is on: opponents with two or fewer visible points are protected from theft.</p>}

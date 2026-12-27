@@ -42,6 +42,9 @@ function eventBetween(prev: PublicState, next: PublicState, moves: Moves): Sound
   if (turn || next.pendingDiscards?.[me] && !prev.pendingDiscards?.[me]) return "turn";
   if (prev.robberTile && prev.robberTile !== next.robberTile) return "raider";
   if (moves.fresh.length) return "piece";
+  // Someone wants to trade with you, or has just said yes to your offer.
+  if (!next.players.some(p => p.id === me)) return null;
+  if (next.offers.some(offer => offer.from === me && offer.acceptedBy?.some(id => !prev.offers.find(old => old.id === offer.id)?.acceptedBy?.includes(id)))) return "offer";
   return next.offers.some(offer => offer.from !== me && (!offer.target || offer.target === me) && !prev.offers.some(old => old.id === offer.id)) ? "offer" : null;
 }
 /** Cards coming to the viewer, or leaving them. Everyone hears a progress card being played. */
