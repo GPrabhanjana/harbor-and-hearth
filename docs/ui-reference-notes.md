@@ -23,6 +23,13 @@ Rule for interface changes: look up how established games do it first, then deci
 
 Cards always travel from where they came from to where they go: tile to player, hand to bank, player to player, button to board. Flights last 320-560 ms and ease out. Tiles light up, and cards move, only after the dice settle. `lib/motion.ts` works out the moves from public information, so a stolen card stays face down to everyone not involved. Reduced-motion preferences replace flights with text.
 
+## Cues, idle motion and loading
+
+- An arrow in the turn banner points up when the next move is on the board and down when it is on a button. Legal spots beat three times, then hold still. Pointing at one previews the piece there. (Highlighting before the click: https://boardgamearena.com/bug?id=11776)
+- Waves and boats idle slowly at small amplitude, in their own layer, and stop with reduced motion. If the eye is drawn to it, it is too much. (https://smashingmagazine.com/2025/10/ambient-animations-web-design-practical-applications-part2/)
+- The loading screen reuses the game's own tiles and boat, and offers help only after four seconds. (https://www.gamedeveloper.com/design/the-importance-of-a-loading-screen, https://gamedeveloper.com/design/game-design-rules-loading-screens)
+- One bank trade can exchange several sets, of any mix of resources, for that many cards.
+
 ## Sources
 
 - Trade system: https://blog.colonist.io/improving-the-colonist-trade-system/

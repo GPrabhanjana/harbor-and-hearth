@@ -37,11 +37,11 @@ export function tradeDraftState(game: PublicState, give: Inventory, receive: Inv
 }
 
 
-/** Whether the cards chosen so far are a bank trade: one kind at its rate for one card. */
+/** What the bank would say to the cards chosen so far: full sets of any kinds, for that many cards of any others. */
 export function bankDeal(give: Inventory, receive: Inventory, rates: Record<Resource, number>, bank: Inventory) {
-  const giving = RESOURCES.filter(r => give[r] > 0), getting = RESOURCES.filter(r => receive[r] > 0), [from] = giving, [to] = getting;
-  if (giving.length !== 1 || getting.length !== 1 || from === to || receive[to] !== 1) return {ready: false, hint: ""} as const;
-  if (give[from] !== rates[from]) return {ready: false, hint: `The bank takes ${rates[from]} for 1`} as const;
-  if (bank[to] < 1) return {ready: false, hint: "The bank has run out of that"} as const;
-  return {ready: true, hint: "", give: from, receive: to} as const;
+  const giving = RESOURCES.filter(r => give[r] > 0), wanted = RESOURCES.reduce((n, r) => n + receive[r], 0);
+  const earned = RESOURCES.reduce((n, r) => n + Math.floor(give[r] / rates[r]), 0);
+  const uneven = giving.find(r => give[r] % rates[r]) || null, soldOut = RESOURCES.find(r => receive[r] > bank[r]) || null;
+  const ready = giving.length > 0 && !uneven && !soldOut && earned === wanted && !giving.some(r => receive[r]);
+  return { ready, earned, wanted, uneven, soldOut };
 }

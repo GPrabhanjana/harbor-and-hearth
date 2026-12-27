@@ -32,7 +32,7 @@ const emptyInventory = (): Inventory => ({ lumber: 0, brick: 0, grain: 0, wool: 
 const sumInventory = (i: Inventory) => RESOURCES.reduce((n, r) => n + i[r], 0);
 function xmur3(str: string) { let h = 1779033703 ^ str.length; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 3432918353), h = h << 13 | h >>> 19; return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return (h ^= h >>> 16) >>> 0; }; }
 function mulberry32(a: number) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function shuffle<T>(items: T[], seed: string): T[] { const out = [...items], random = mulberry32(xmur3(seed)()); for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; }
+export function shuffle<T>(items: T[], seed: string): T[] { const out = [...items], random = mulberry32(xmur3(seed)()); for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; }
 function distribute<T>(items: T[], count: number): T[] { const out: T[] = []; for (let i = 0; i < count; i++) out.push(items[i % items.length]); return out; }
 
 
@@ -58,6 +58,11 @@ function edge(state: GameState, id: string) { const e = state.board?.edges.find(
 function buildingAt(state: GameState, v: string) { return state.buildings.find(b => b.vertex === v); }
 function roadAt(state: GameState, e: string) { return state.roads.find(r => r.edge === e); }
 function adjacentVertices(state: GameState, id: string) { return vertex(state, id).edges.map(eid => { const e = edge(state, eid); return e.a === id ? e.b : e.a; }); }
+/** Cards of one kind the bank takes for one of its own: 4, or fewer beside a harbor. */
+function bankRate(state: GameState, actor: string, resource: Resource) {
+  const kinds = state.board!.ports.filter(port => [edge(state, port.edge).a, edge(state, port.edge).b].some(v => buildingAt(state, v)?.owner === actor)).map(port => port.kind);
+  return kinds.includes(resource) ? 2 : kinds.includes("any") ? 3 : 4;
+}
 function canPay(p: Player, cost: Partial<Inventory>) { return RESOURCES.every(r => p.resources[r] >= (cost[r] || 0)); }
 function pay(state: GameState, p: Player, cost: Partial<Inventory>) { if (!canPay(p, cost)) throw new Error("You do not have the required resources"); for (const r of RESOURCES) { const n = cost[r] || 0; p.resources[r] -= n; state.bank[r] += n; } }
 
@@ -203,7 +208,17 @@ function applyActionCore(state: GameState, actor: string, type: string, data: Re
   if (type === "buildSettlement") { ensureAction(state, actor); placeSettlement(state, p, String(data.vertex), false); }
   else if (type === "buildRoad") { const free = state.freeRoads > 0; if(free){assertTurn(state,actor);if(state.mustMoveRobber)throw new Error("Move the raider first");}else ensureAction(state,actor); placeRoad(state, p, String(data.edge), free); if (free) { state.freeRoads--; if(!legalRoadEdges(state,actor).length)state.freeRoads=0; } }
   else if (type === "buildCity") { ensureAction(state, actor); const b = buildingAt(state, String(data.vertex)); if (!b || b.owner !== actor || b.kind !== "settlement") throw new Error("Upgrade one of your settlements"); if (p.citiesLeft <= 0) throw new Error("No city pieces left"); pay(state, p, { grain: 2, ore: 3 }); b.kind = "city"; p.citiesLeft--; p.settlementsLeft++; state.log.push(log(`${p.name} raised a city.`, p.id)); }
-  else if (type === "bankTrade") { ensureAction(state, actor); const give = data.give as Resource, receive = data.receive as Resource; if (!RESOURCES.includes(give) || !RESOURCES.includes(receive) || give === receive) throw new Error("Invalid trade"); let rate = 4; const ownedPortKinds = state.board!.ports.filter(port => [edge(state, port.edge).a, edge(state, port.edge).b].some(v => buildingAt(state, v)?.owner === actor)).map(x => x.kind); if (ownedPortKinds.includes(give)) rate = 2; else if (ownedPortKinds.includes("any")) rate = 3; if (p.resources[give] < rate || state.bank[receive] < 1) throw new Error("Trade is unavailable"); p.resources[give] -= rate; state.bank[give] += rate; state.bank[receive]--; p.resources[receive]++; state.log.push(log(`${p.name} traded with the harbor.`, p.id)); }
+  else if (type === "bankTrade") {
+    ensureAction(state, actor);
+    // Either one resource name each, or whole inventories: several sets can be exchanged for several cards at once.
+    const single = (value: unknown, count: number) => RESOURCES.includes(value as Resource) ? { ...emptyInventory(), [value as Resource]: count } : null;
+    const give = single(data.give, bankRate(state, actor, data.give as Resource)) || sanitizeInventory(data.give), receive = single(data.receive, 1) || sanitizeInventory(data.receive);
+    const earned = RESOURCES.reduce((n, r) => n + give[r] / bankRate(state, actor, r), 0);
+    if (!sumInventory(give) || RESOURCES.some(r => give[r] % bankRate(state, actor, r) || give[r] && receive[r]) || earned !== sumInventory(receive)) throw new Error("Invalid trade");
+    if (!canPay(p, give) || RESOURCES.some(r => state.bank[r] < receive[r])) throw new Error("Trade is unavailable");
+    for (const r of RESOURCES) { const change = receive[r] - give[r]; p.resources[r] += change; state.bank[r] -= change; }
+    state.log.push(log(`${p.name} traded with the harbor.`, p.id));
+  }
   else if (type === "offerTrade") { if (state.stage !== "action" || state.mustMoveRobber) throw new Error("Trades happen after the roll and raider move"); const give = sanitizeInventory(data.give), receive = sanitizeInventory(data.receive), target = data.target ? String(data.target) : null, active = activePlayer(state); if (actor !== active.id && (target !== active.id || !state.offers.some(o => o.from === active.id && (!o.target || o.target === actor) && !(o.rejectedBy || []).includes(actor)))) throw new Error("Counteroffers require an open offer from the active player"); if (target && !state.players.some(other => other.id === target && other.id !== actor)) throw new Error("Trade target not found"); if (!sumInventory(give) || !sumInventory(receive) || !canPay(p, give) || RESOURCES.some(r => give[r] && receive[r])) throw new Error("Invalid trade offer"); state.offers = state.offers.filter(o => o.from !== actor); state.offers.push({ id: crypto.randomUUID(), from: actor, target, give, receive, createdAt: Date.now(), rejectedBy: [] }); state.log.push(log(`${p.name} proposed a trade.`, p.id)); }
   else if(type==="cancelTrade") { const offer=state.offers.find(o=>o.id===String(data.offer) && o.from===actor);if(!offer)throw new Error("Trade offer not found");state.offers=state.offers.filter(o=>o.id!==offer.id && !(actor===activePlayer(state).id && o.target===actor)); }
   else if (type === "rejectTrade") { const offer = state.offers.find(o => o.id === String(data.offer)); if (!offer || offer.from === actor || (offer.target && offer.target !== actor)) throw new Error("Trade offer not found"); offer.rejectedBy = [...new Set([...(offer.rejectedBy || []), actor])]; const possible = offer.target ? [offer.target] : state.players.filter(other => other.id !== offer.from && other.connected).map(other => other.id); if (possible.every(id => offer.rejectedBy!.includes(id))) { state.offers = state.offers.filter(o => o.id !== offer.id); state.log.push(log(`The table passed on ${player(state, offer.from).name}'s trade.`)); } }

@@ -5,14 +5,14 @@ import {pathToFileURL} from "node:url";
 import {build} from "esbuild";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {applyAction,createRoom,createPlayer,publicState,validateSettings,RESOURCES,type Inventory} from "../lib/game.ts";
+import {applyAction,createBoard,createRoom,createPlayer,publicState,scaledProgressDeck,validateSettings,RESOURCES,type Inventory} from "../lib/game.ts";
 import {handEntries,changeTradeQuantity,tradeDraftState,bankDeal} from "../lib/ui-state.ts";
 
 const empty=():Inventory=>({lumber:0,brick:0,grain:0,wool:0,ore:0});
 function fixture(){
   const s=createRoom("UIREVW","A","a","ta",validateSettings({maxPlayers:3}));
   s.players.push(createPlayer("b","tb","B",1),createPlayer("c","tc","C",2));
-  s.status="playing";s.stage="action";
+  s.status="playing";s.stage="action";s.board=createBoard("compact","UIREVW");
   for(const p of s.players)for(const r of RESOURCES){p.resources[r]=3;s.bank[r]-=3;}
   return s;
 }
@@ -74,13 +74,28 @@ assert(acceptedDrafts>100&&acceptedDrafts<500,"Exercise both accepted and reject
 // The Bank button must agree with the rules engine about what the bank accepts.
 let bankDeals=0;
 for(let i=0;i<500;i++){
-  const state=fixture(),give=empty(),receive=empty();state.players[0].resources.lumber=5;
-  give[RESOURCES[i%5]]=Math.floor(i/5)%5;receive[RESOURCES[Math.floor(i/25)%5]]=Math.floor(i/125);
-  const deal=bankDeal(give,receive,{lumber:4,brick:4,grain:4,wool:4,ore:4},state.bank);
-  if(!deal.ready)continue;
-  bankDeals++;assert.equal(give[deal.give],4);assert.equal(receive[deal.receive],1);
+  const state=fixture(),give=empty(),receive=empty(),a=RESOURCES[i%5],b=RESOURCES[(i%5+1+Math.floor(i/5)%4)%5];
+  // One or two kinds given, in amounts around whole sets, for up to three cards of one or two other kinds.
+  give[a]=[3,4,5,8][Math.floor(i/20)%4];if(i%3)give[b]=[0,4,2][Math.floor(i/80)%3];
+  const others=RESOURCES.filter(r=>r!==a&&(i%7===0||r!==b));receive[others[i%others.length]]++;if(i%2)receive[others[(i+1)%others.length]]++;
+  for(const r of RESOURCES)state.players[0].resources[r]=8;state.bank=i%11?state.bank:{...empty(),[a]:9,[b]:9};
+  const {ready}=bankDeal(give,receive,{lumber:4,brick:4,grain:4,wool:4,ore:4},state.bank),before=structuredClone(state);
+  let accepted=true;try{applyAction(state,"a","bankTrade",{give,receive});}catch{accepted=false;}
+  assert.equal(ready,accepted,"Bank button and rules must agree: "+JSON.stringify({give,receive}));
+  for(const r of RESOURCES){
+    const change:number=accepted?receive[r]-give[r]:0;
+    assert.equal(state.players[0].resources[r]-before.players[0].resources[r],change);assert.equal(before.bank[r]-state.bank[r],change);
+  }
+  if(accepted)bankDeals++;
 }
-assert.equal(bankDeals,20,"Four of one kind for one of another, in every pairing");
+assert(bankDeals>40&&bankDeals<400,"Exercise both accepted and refused bank trades: "+bankDeals);
+{ // The reported case: two different sets for two different cards, in one trade.
+  const s=fixture();s.players[0].resources={lumber:4,brick:4,grain:0,wool:0,ore:0};
+  applyAction(s,"a","bankTrade",{give:{...empty(),lumber:4,brick:4},receive:{...empty(),wool:1,ore:1}});
+  assert.deepEqual(s.players[0].resources,{lumber:0,brick:0,grain:0,wool:1,ore:1});
+  for(const bad of [{give:{...empty(),wool:-4},receive:{...empty(),ore:-1}},{give:empty(),receive:empty()},{give:"lumber",receive:"lumber"},{give:null,receive:null},{}])
+    assert.throws(()=>applyAction(s,"a","bankTrade",bad));
+}
 
 const source=readFileSync(resolve("app/game-client.tsx"),"utf8");
 for(const filler of ["No account needed","Your friends. Your table.","A table for your crew","Original island adventures.","GATHER · TRADE · BUILD","MotionControl","harbor-reduced-motion"]){
@@ -90,23 +105,33 @@ assert(source.includes('href="https://gprabhanjana.netlify.app"'));
 assert(source.includes("current === draft"),"Sending chat must not delete a newer draft");
 assert(source.includes("game.log.at(-1)?.id"),"A capped log still updates with new events");
 const css=["globals","table","card-feedback","title-screen","review-polish","lobby","mobile"].map(name=>readFileSync(resolve("app/"+name+".css"),"utf8")).join("\n");
-for(const loop of ["water-drift","boat-float","target-glow","dice-ready"])assert(!css.includes(loop),"Idle looping animation is back: "+loop);
+for(const loop of ["target-glow","dice-ready"])assert(!css.includes(loop),"Idle looping animation is back: "+loop);
 assert(readFileSync(resolve("app/table.css"),"utf8").includes("@media(prefers-reduced-motion:reduce)"));
+// Waves, boats and a raised raider may idle; anything asking for a click beats a few times and then stops.
+for(const [,name] of css.matchAll(/animation:([\w-]+)[^;}]*infinite/g))assert(["swell","boat-rock","raider-hover","voyage","title-tide","island-ripple"].includes(name),"Unexpected endless animation: "+name);
 assert(!readFileSync(resolve("index.html"),"utf8").includes("Gather. Trade. Build."));
 
 // Compile the real components, not snapshots copied into the tests. This verifies server rendering,
 // useful labels, disabled controls, and content. It is not a substitute for browser interaction QA.
 const compiled=resolve("tests/.ui-review-"+crypto.randomUUID()+".mjs");
 try{
-  await build({stdin:{contents:source+"\nexport {RulesPanel,Landing,Lobby,MapRecommendation,TradePanel,ResourceHand,makePreview,GameTable};",resolveDir:resolve("app"),loader:"tsx"},outfile:compiled,bundle:true,platform:"node",format:"esm",packages:"external",alias:{"@":process.cwd()},jsx:"automatic",logLevel:"silent"});
+  await build({stdin:{contents:source+"\nexport {RulesPanel,Landing,Lobby,MapRecommendation,TradePanel,ResourceHand,makePreview,GameTable,LoadingScreen};",resolveDir:resolve("app"),loader:"tsx"},outfile:compiled,bundle:true,platform:"node",format:"esm",packages:"external",alias:{"@":process.cwd()},jsx:"automatic",logLevel:"silent"});
   const ui=await import(pathToFileURL(compiled).href);
   const noop=()=>{}, game=ui.makePreview(),me=game.players.find((p:any)=>p.id===game.me);
+  const decks=Array.from({length:40},()=>ui.makePreview().devDeck as string[]);
+  assert(new Set(decks.map(d=>d.at(-1))).size>1&&new Set(decks.map(String)).size>30,"Practice draws are random");
+  for(const deck of decks)assert.deepEqual([...deck,...Array(4).fill("knight")].sort(),scaledProgressDeck(3).sort(),"Practice uses the real deck");
   const table=renderToStaticMarkup(createElement(ui.GameTable,{game,act:async()=>true,busy:false,clearError:noop,leave:noop,preview:true}));
   for(const text of ['class="table-hand"','aria-label="Bank"','aria-label="Actions"','role="status"><b>Your turn'])assert(table.includes(text),text);
   assert.equal((table.match(/class="turn-button/g)||[]).length,1,"One button rolls and ends the turn");
   assert(table.indexOf('data-player="ravi"')<table.indexOf('data-player="maya"'),"Your own panel comes last, next to your hand");
   assert(table.includes("Progress card, unavailable")===false&&table.includes('aria-label="Settlement, unavailable: '),"Faded buttons say why");
   assert(table.includes('aria-label="Game menu"')&&table.includes('aria-label="How to play"'));
+  const cards=renderToStaticMarkup(createElement(ui.ResourceHand,{resources:me.resources,progress:3,cards:["knight","monopoly","victory"]}));
+  assert(cards.includes("Knight, Monopoly, Victory point")&&(cards.match(/progress-art/g)||[]).length===3,"Each progress card has its own picture");
+  const loading=renderToStaticMarkup(createElement(ui.LoadingScreen,{code:"ABC234",hosting:false,problem:"",retry:noop,home:noop}));
+  assert(loading.includes("Room ABC234")&&!loading.includes("Try again"),"Help waits until loading is slow");
+  assert(renderToStaticMarkup(createElement(ui.LoadingScreen,{code:"ABC234",hosting:false,problem:"No answer",retry:noop,home:noop})).includes("Try again"));
   const home=renderToStaticMarkup(createElement(ui.Landing,{screen:"home",settings:game.settings,setScreen:noop,error:""}));
   assert(home.includes("Built by")&&home.includes("gprabhanjana.netlify.app"));
   assert(home.includes("Create room")&&home.includes("Join with code")&&home.includes("Practice"));
