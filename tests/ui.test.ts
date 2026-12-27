@@ -5,7 +5,7 @@ import {pathToFileURL} from "node:url";
 import {build} from "esbuild";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {applyAction,createBoard,createRoom,createPlayer,publicState,scaledProgressDeck,validateSettings,RESOURCES,type Inventory} from "../lib/game.ts";
+import {applyAction,createBoard,createRoom,createPlayer,publicState,scaledProgressDeck,validateSettings,COLORS,RESOURCES,type Inventory} from "../lib/game.ts";
 import {handEntries,changeTradeQuantity,tradeDraftState,bankDeal} from "../lib/ui-state.ts";
 
 const empty=():Inventory=>({lumber:0,brick:0,grain:0,wool:0,ore:0});
@@ -124,11 +124,36 @@ const loaded=[...readFileSync(resolve("app/styles.ts"),"utf8").matchAll(/import 
 for(const name of loaded.filter(name=>name!=="fonts.css"))assert(!/Cooper Black|Trebuchet|Arial|Georgia|Segoe/.test(readFileSync(resolve("app",name),"utf8")),name+" names a font only some devices have");
 for(const page of ["index.html","board-preview/index.html"]){const html=readFileSync(resolve(page),"utf8");assert(html.includes('.boot b{font:900 clamp(34px,6vw,60px)/1 "Caprasimo"')&&html.includes('href="/fonts/caprasimo.woff2" crossorigin'),page+" loading screen font");}
 
+{ // Pieces keep a dark line that stands out from every player's colour and from everything they are drawn on.
+  const table=readFileSync(resolve("app/table.css"),"utf8");
+  const rule=(selector:string,property:string)=>{
+    const found=table.match(new RegExp("[}\\n]"+selector.replace(/[.*[\]]/g,"\\$&")+"\\{(?:[^}]*;)?"+property+":([^;}]+)"))?.[1];
+    assert(found,`${selector} has no ${property}`);
+    return found.replace(/var\((--[\w-]+)\)/g,(_,name)=>table.match(new RegExp(name+":(#\\w+)"))![1]);
+  };
+  const rgb=(hex:string)=>(hex.length===4?[...hex.slice(1)].map(c=>c+c):hex.slice(1).match(/../g)!).map(c=>parseInt(c,16));
+  const light=(color:number[])=>{const [r,g,b]=color.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b;};
+  const contrast=(a:number[],b:number[])=>{const [x,y]=[light(a),light(b)];return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+  const line=rgb(rule(".building-piece>*,.piece-icon>*","stroke"));
+  for(const other of [".road-shadow",".edge-outline",".vertex-outline"])assert.deepEqual(rgb(rule(other,"stroke")),line,other+" uses the same line as the pieces");
+  assert(Number(rule(".piece-icon>*","stroke-width"))>=2,"The line stays visible on a small button");
+  assert.equal(rule(".piece-icon>*","fill"),"currentColor");
+  const grounds=[".action-button",".action-button.selected",".side-panel",".table-sea"].flatMap(name=>rule(name,"background").match(/#\w{3,6}/g)!)
+    .concat([...table.matchAll(/\.terrain-\w+\{fill:(#\w+)\}/g)].map(match=>match[1]),rule(".beach polygon","fill"),rule(".shallows polygon","fill"));
+  assert(grounds.length>=16,"Every button state, tile and the sea is checked");
+  for(const ground of grounds)assert(contrast(line,rgb(ground))>=3,"Piece line is lost on "+ground);
+  // An unavailable button fades its icon, which must still be recognisable.
+  const faded=rgb(rule(".action-button[aria-disabled=true]","background")),opacity=Number(rule(".action-button[aria-disabled=true] .action-icon","opacity"));
+  assert(contrast(line.map((v,i)=>v*opacity+faded[i]*(1-opacity)),faded)>=3,"Unavailable piece icons are too faint");
+  assert.equal(new Set(COLORS).size,8);
+  for(const color of COLORS)assert(contrast(line,rgb(color))>=3,"Piece line is lost against player colour "+color);
+}
+
 // Compile the real components, not snapshots copied into the tests. This verifies server rendering,
 // useful labels, disabled controls, and content. It is not a substitute for browser interaction QA.
 const compiled=resolve("tests/.ui-review-"+crypto.randomUUID()+".mjs");
 try{
-  await build({stdin:{contents:source+"\nexport {RulesPanel,Landing,Lobby,MapRecommendation,TradePanel,ResourceHand,makePreview,GameTable,LoadingScreen};",resolveDir:resolve("app"),loader:"tsx"},outfile:compiled,bundle:true,platform:"node",format:"esm",packages:"external",alias:{"@":process.cwd()},jsx:"automatic",logLevel:"silent"});
+  await build({stdin:{contents:source+"\nexport {PieceIcon,RulesPanel,Landing,Lobby,MapRecommendation,TradePanel,ResourceHand,makePreview,GameTable,LoadingScreen};",resolveDir:resolve("app"),loader:"tsx"},outfile:compiled,bundle:true,platform:"node",format:"esm",packages:"external",alias:{"@":process.cwd()},jsx:"automatic",logLevel:"silent"});
   const ui=await import(pathToFileURL(compiled).href);
   const noop=()=>{}, game=ui.makePreview(),me=game.players.find((p:any)=>p.id===game.me);
   const decks=Array.from({length:40},()=>ui.makePreview().devDeck as string[]);
@@ -140,6 +165,11 @@ try{
   assert(table.indexOf('data-player="ravi"')<table.indexOf('data-player="maya"'),"Your own panel comes last, next to your hand");
   assert(table.includes("Progress card, unavailable")===false&&table.includes('aria-label="Settlement, unavailable: '),"Faded buttons say why");
   assert(table.includes('aria-label="Game menu"')&&table.includes('aria-label="How to play"'));
+  assert.equal((table.match(/class="piece-icon"/g)||[]).length,6,"Buttons and flying pieces share one drawing");
+  for(const color of COLORS)for(const kind of ["road","settlement","city"]){
+    const icon=renderToStaticMarkup(createElement(ui.PieceIcon,{kind,color}));
+    assert(icon.includes(`class="piece-icon" style="color:${color}"`)&&!/ (?:fill|stroke)=/.test(icon),"Piece icons take their colours from the shared rule: "+kind);
+  }
   const cards=renderToStaticMarkup(createElement(ui.ResourceHand,{resources:me.resources,progress:3,cards:["knight","monopoly","victory"]}));
   assert(cards.includes("Knight, Monopoly, Victory point")&&(cards.match(/progress-art/g)||[]).length===3,"Each progress card has its own picture");
   const loading=renderToStaticMarkup(createElement(ui.LoadingScreen,{code:"ABC234",hosting:false,problem:"",retry:noop,home:noop}));
@@ -170,6 +200,7 @@ try{
   const guide=renderToStaticMarkup(ui.RulesPanel({close:noop,game}).props.children);
   for(const text of ["Starting settlements","Player offers","Harbors","Seven, discarding","Scoring","Progress cards","house rules","3:1","2:1"])assert(guide.includes(text),text);
   assert.equal((guide.match(/<details/g)||[]).length,10);
+  assert.equal((guide.match(new RegExp(`class="piece-icon" style="color:${me.color}"`,"g"))||[]).length,3,"The guide shows your own pieces");
   assert(guide.includes("Building costs")&&guide.includes("Resource symbols"));
   const hand=renderToStaticMarkup(createElement(ui.ResourceHand,{resources:{lumber:20,brick:20,grain:20,wool:20,ore:20},onTrade:noop}));
   assert.equal((hand.match(/class="hand-card"/g)||[]).length,5,"Large hands form five resource stacks");

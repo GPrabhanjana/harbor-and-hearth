@@ -56,11 +56,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .harbor-pier{fill:none;stroke:#8a5429;stroke-width:6;stroke-linecap:round;stroke-dasharray:3 2}
 .harbor-hull{fill:#9c5a26;stroke:#4a2a10;stroke-width:1.5}.harbor-sail{fill:#fff;stroke:#4a2a10;stroke-width:1}.harbor-mast{stroke:#4a2a10;stroke-width:1.5}
 .harbor-badge{fill:#fff;stroke:#4a2a10;stroke-width:1.5}.harbor-ratio{font-size:10px;fill:#33200f;text-anchor:middle;font-weight:900}.harbor-any{font-size:10px;fill:#33200f;text-anchor:middle;font-weight:900}.harbor-resource{fill:#33200f;color:#33200f}
+/* Every piece, on the board or on a button, is a player's colour inside the same dark line. */
+.building-piece>*,.piece-icon>*{stroke:#2b1808;stroke-linejoin:round}.piece-icon>*{fill:currentColor;stroke-width:2.4}
 .road-shadow{stroke:#2b1808;stroke-width:13;stroke-linecap:round}.road-piece{stroke-width:9;stroke-linecap:round}.road-sheen{stroke:#ffffff70;stroke-width:2;stroke-linecap:round}
 /* What a click would build, shown in place. */
 .ghost-piece{opacity:0;pointer-events:none;transition:opacity .12s}.selected-target .ghost-piece,.vertex-selectable:focus-visible .ghost-piece{opacity:1}
 .upgrade-arrow{fill:var(--gold);stroke:#2b1808;stroke-width:4;stroke-linejoin:round;paint-order:stroke;pointer-events:none;animation:cue-nudge .5s ease-in-out 6 alternate}
-.building-piece{pointer-events:none;transform:scale(1.25);filter:drop-shadow(0 2px 1px #00000060)}.building-piece>*{stroke:#2b1808;stroke-width:1.8;stroke-linejoin:round}.building-piece .piece-door{fill:#fff5d7;stroke-width:1}
+.building-piece{pointer-events:none;transform:scale(1.25);filter:drop-shadow(0 2px 1px #00000060)}.building-piece>*{stroke-width:1.8}:is(.building-piece,.piece-icon) .piece-door{fill:#fff5d7;stroke-width:1}
 /* A new piece waits for the one flying from the button, then lands. */
 .fresh .building-piece,.fresh .road-piece,.fresh .road-shadow,.fresh .road-sheen{animation:piece-land .22s ease-out .4s backwards}
 .fresh .building-piece{animation-name:building-land}
@@ -69,12 +71,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .edge-hit{stroke:transparent;stroke-width:20;pointer-events:none}.vertex-hit{fill:transparent;pointer-events:none}
 .edge-touch-hit{stroke:transparent;stroke-width:24;vector-effect:non-scaling-stroke;pointer-events:stroke;cursor:pointer}
 .edge-selectable .edge-hit{pointer-events:stroke;cursor:pointer;stroke:#fff;stroke-width:12;stroke-linecap:round;opacity:.9}
-.edge-outline{stroke:#2b1808;stroke-width:17;stroke-linecap:round;pointer-events:none}
+.edge-outline{stroke:#2b1808;stroke-width:17;stroke-linecap:round;pointer-events:none}.vertex-outline{r:15px;fill:none;stroke:#2b1808;stroke-width:4;pointer-events:none}.vertex-selectable:hover .vertex-outline{r:17px}.vertex-selectable.upgradable .vertex-outline{r:23px}
 .edge-selectable:hover .edge-hit{stroke:var(--me);stroke-width:14;opacity:1}
 .vertex-selectable .vertex-hit{pointer-events:all;cursor:pointer;fill:#ffffffd9;stroke:var(--me);stroke-width:4;r:13px;filter:drop-shadow(0 1px 2px #0006)}
 .vertex-selectable:hover .vertex-hit{fill:var(--me);stroke:#fff;r:15px}.vertex-selectable.upgradable .vertex-hit{r:21px;fill:#ffffff8c}
 /* New choices beat three times when they appear, then hold still. */
-.vertex-selectable .vertex-hit{transform-box:fill-box;transform-origin:center;animation:spot-beat .55s ease-in-out 3}.edge-selectable .edge-hit,.raider-target{animation:edge-beat .55s ease-in-out 3}
+.vertex-selectable .vertex-hit,.vertex-outline{transform-box:fill-box;transform-origin:center;animation:spot-beat .55s ease-in-out 3}.edge-selectable .edge-hit,.raider-target{animation:edge-beat .55s ease-in-out 3}
 @keyframes spot-beat{50%{transform:scale(1.35)}}@keyframes edge-beat{50%{stroke:var(--gold);stroke-width:17}}@keyframes cue-nudge{from{translate:0 0}to{translate:0 -5px}}
 @media(hover:hover) and (pointer:fine){
  .vertex-selectable:hover .ghost-piece{opacity:1}.vertex-selectable:hover .vertex-hit{fill:#fff}.upgradable:hover>.building-piece{opacity:0}
@@ -147,7 +149,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .action-button.selected{background:linear-gradient(#fff0b0,#ffd95e);border-color:#fff;outline:2px solid var(--gold-dark)}
 .action-button[aria-disabled=false]:not(.selected){border-color:var(--yes-dark);box-shadow:inset 0 2px 0 #fff,inset 0 0 0 2px #8fd873,0 4px 0 var(--yes-dark)}
 .action-button[aria-disabled=true]{cursor:help;box-shadow:0 4px 0 var(--wood-deep)}
-.action-button[aria-disabled=true]{background:#cdb78f;border-color:#6d4b2b}.action-button[aria-disabled=true] .action-icon{opacity:.45;filter:grayscale(.6)}.action-button[aria-disabled=true] b{color:#5b4227}
+.action-button[aria-disabled=true]{background:#cdb78f;border-color:#6d4b2b}.action-button[aria-disabled=true] .action-icon{opacity:.6;filter:grayscale(.6)}.action-button[aria-disabled=true] b{color:#5b4227}
 .turn-button{width:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px solid #8a5205;border-radius:15px;background:linear-gradient(#ffe588,var(--gold) 50%,#f2a71b);color:#4a2a05;font-size:15px;font-weight:900;box-shadow:inset 0 2px 0 #fff8d8,0 5px 0 #8a5205;transition:transform .08s,box-shadow .08s}
 .turn-button svg{width:34px;height:34px;stroke-width:3}.turn-button:hover:not(:disabled){filter:brightness(1.06)}.turn-button:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #8a5205}
 .turn-button.roll{border-color:var(--yes-dark);background:linear-gradient(#8be070,var(--yes) 55%,#3f942c);color:#fff;box-shadow:inset 0 2px 0 #ffffff80,0 5px 0 var(--yes-dark);text-shadow:0 1px 0 var(--yes-dark)}
@@ -229,7 +231,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .flight-layer{position:fixed;inset:0;z-index:80;pointer-events:none;overflow:hidden}.flight-layer>[data-flight]{display:none}
 .flying{position:absolute;left:0;top:0;opacity:0;will-change:transform}
 .flight-card{width:52px;height:72px;display:grid;place-items:center;border:3px solid #fff8e4;border-radius:8px;outline:1.5px solid #2b1808;background:linear-gradient(var(--resource),var(--resource-2));color:#fff;box-shadow:0 6px 10px #0006}.flight-card svg{width:30px;height:30px}
-.flight-card.card-back{--resource:#a5652f;--resource-2:#6b3b15}.flight-piece svg{width:52px;height:52px;filter:drop-shadow(0 0 1px #2b1808) drop-shadow(0 5px 3px #0006)}
+.flight-card.card-back{--resource:#a5652f;--resource-2:#6b3b15}.flight-piece svg{width:52px;height:52px;overflow:visible;filter:drop-shadow(0 5px 3px #0006)}
 .card-reveal *{box-sizing:border-box}.card-news{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 /* Menus, notices, panels */

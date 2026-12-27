@@ -313,25 +313,32 @@ foam = material("foam", rough=.9, spec=.1, emit=.4, alpha=True, haze=170)
 HERO = {"wide": (1.6, -22.8, 1.43, .43), "tall": (-1.55, -23.4, 1.36, .43)}[VIEW]      # x, y, heading, size: about as long as a house, as it would be
 HX, HY, HEAD, HS = HERO; FWD = Vector((math.cos(HEAD), math.sin(HEAD))); SIDE_ = Vector((-FWD.y, FWD.x))
 SHIP = ship().done("ship", SHIPMAT)
-# Foam at the bow and a trail behind. Points are in boat space and ride the waves every frame.
-WAKE, wf, wc = [], [], []
-def strip(pts, alpha):
-    o = len(WAKE); WAKE.extend([p for pair in pts for p in pair])
-    for i in range(len(pts) - 1): wf.append((o + 2 * i, o + 2 * i + 2, o + 2 * i + 3, o + 2 * i + 1)); wc.append((1, 1, 1, alpha(i / (len(pts) - 1))))
+# The boat never moves. The water runs past it like a treadmill, RUN units per loop, and carries the foam, the buoys and
+# its own facets along. Everything on it repeats every RUN units, so the last frame flows into the first.
+RUN = 11.0
+WAKE, WAKE_N = [], round(RUN / HS / 3.4)      # pieces: birth, reach forward, sideways start and spread, four corners, strength
 jag = lambda k: rnd.uniform(-k, k)
-for sg in (-1, 1):
-    for i in range(90):     # each arm of the V, in broken pieces
-        f = .7 - i * .038 + jag(.015); c_ = .03 + min(f - .7, 0) * -.34 + jag(.012); k = (.02 + .0005 * i) * rnd.uniform(.5, 1.4); e_ = rnd.uniform(.03, .08)
-        if rnd.random() < i / 120: continue
-        strip([((f, sg * (c_ - k * .3 + jag(.01))), (f + .02, sg * (c_ + k))), ((f - e_ * .6, sg * (c_ + e_ * .2 - k * .5)), (f - e_ * .5, sg * (c_ + e_ * .22 + k * 1.1))), ((f - e_ * 1.3, sg * (c_ + e_ * .44)), (f - e_ * 1.25, sg * (c_ + e_ * .44 + k * .4)))], lambda u, a=.95 * (1 - i / 95): a)
-    for q in range(110):    # churned water behind the rudder: many small shards, thinning out with distance
-        u_ = rnd.random() ** 1.5; f = -.52 - 2.9 * u_; l_ = sg * rnd.random() ** .8 * (.13 + .2 * u_); k = rnd.uniform(.012, .042) * (1.15 - .5 * u_); e_ = k * rnd.uniform(1, 2.6)
-        strip([((f + e_, l_ + jag(k)), (f + e_ * rnd.uniform(.4, .9), l_ + k * rnd.uniform(.7, 1.3))), ((f - e_ * rnd.uniform(.4, .9), l_ - k * rnd.uniform(.4, 1.2)), (f - e_, l_ + jag(k)))], lambda u, a=rnd.uniform(.5, .95) * (1 - .8 * u_): a)
-strip([((-.56 - i * .11, -.11 - .012 * i + jag(.03)), (-.56 - i * .11, .11 + .012 * i + jag(.03))) for i in range(20)], lambda u: .75 * (1 - u) ** 1.2 * rnd.uniform(.3, .7))
-WAKE_O = Build(); WAKE_O.add([(0, 0, 0)] * len(WAKE), wf, [tuple(c) for c in wc], 0); WAKE_O = WAKE_O.done("wake", foam)
-# Loose flecks of foam drift past the boat: this is what makes a boat that stays put look like it is sailing.
-FLOW = 11.0; FLECK = [(rnd.uniform(-1, 1) * (.5 + 3 * rnd.random()), rnd.uniform(2, 7), rnd.random(), rnd.uniform(.008, .024), rnd.uniform(.004, .011), rnd.uniform(-.5, .5)) for _ in range(150)]
-b = Build(); b.add([(0, 0, 0)] * (4 * len(FLECK)), [(4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3) for i in range(len(FLECK))], (1, 1, 1, .6), 0); FLECK_O = b.done("flecks", foam)
+for q in range(620):
+    sg = rnd.choice((-1, 1)); arm = q < 260
+    k = rnd.uniform(.016, .04); e_ = k * rnd.uniform(1.2, 3)
+    quad = (e_, jag(k), e_ * rnd.uniform(.2, .8), k * rnd.uniform(.7, 1.3), -e_, jag(k), -e_ * rnd.uniform(.2, .8), -k * rnd.uniform(.5, 1.2))
+    WAKE.append((rnd.random(), .68, sg * (.03 + jag(.02)), sg * .34 * rnd.uniform(.92, 1.06), *quad, rnd.uniform(.6, 1)) if arm else (rnd.random(), -.5, sg * rnd.random() ** .8 * .13, sg * rnd.random() * .07, *quad, rnd.uniform(.6, 1)))
+b = Build(); b.add([(0, 0, 0)] * (4 * len(WAKE)), [(4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3) for i in range(len(WAKE))], (1, 1, 1, 1), 0); WAKE_O = b.done("wake", foam)
+# Loose foam lying on the water, scattered over one RUN and repeated ahead and behind.
+FLECK = []
+for _ in range(210): FLECK.append((rnd.uniform(-1, 1) * (.4 + 4.6 * rnd.random()), rnd.uniform(0, RUN), rnd.uniform(.008, .026), rnd.uniform(.004, .012), rnd.uniform(-.5, .5)))
+for _ in range(34):       # broken patches, larger, so there is something to follow with the eye
+    l0, f0, w0 = rnd.uniform(-1, 1) * (.5 + 5 * rnd.random()), rnd.uniform(0, RUN), rnd.uniform(.07, .2)
+    for q in range(rnd.randint(6, 12)): a = rnd.uniform(0, TAU); FLECK.append((l0 + 1.5 * w0 * math.cos(a) + jag(.02), f0 + w0 * math.sin(a) + jag(.02), rnd.uniform(.016, .05), rnd.uniform(.005, .015), -math.sin(a) * .4))
+FLECK = [(l_, f + RUN * j_, a, w, k) for j_ in (-1, 0, 1) for l_, f, a, w, k in FLECK]
+b = Build(); b.add([(0, 0, 0)] * (4 * len(FLECK)), [(4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3) for i in range(len(FLECK))], (1, 1, 1, .62), 0); FLECK_O = b.done("flecks", foam)
+# Channel buoys lead to the harbour. They come up from far ahead, grow, and slip past: the strongest sign of moving forward.
+def buoy(c, top):
+    b = Build(); cone(b, T(0, 0, 0), 8, .062, .075, -.05, .035, C["timber"], .05); cone(b, T(0, 0, 0), 8, .068, .05, .035, .1, c, .05); cone(b, T(0, 0, 0), 8, .05, .034, .1, .16, C["white"], .03); cone(b, T(0, 0, 0), 8, .034, .02, .16, .225, c, .05)
+    if top: cone(b, T(0, 0, 0), 4, .034, .0, .235, .29, c, .04)
+    else: blob(b, T(0, 0, .255), .028, .028, .028, c, .03)
+    return b.done("buoy", SHIPMAT)
+BUOYS = [(buoy(c, top), l_, f0 + RUN * j_) for c, top, l_, f0 in ((C["red"], True, -.62, 4.0), (C["pine2"], False, 1.75, 9.5)) for j_ in (-1, 0, 1)]
 def gull():
     objs = []
     for s in (-1, 1): b = Build(); b.add([(.05, 0, 0), (-.05, 0, 0), (-.05, s * .17, .02), (.02, s * .17, .02), (-.07, s * .34, 0)], [(0, 1, 2, 3), (3, 2, 4)], C["white"], .02); objs.append(b.done("wing", SHIPMAT))
@@ -344,12 +351,7 @@ for n_, (hx, hy, hz) in enumerate(((SQ - .4, -2.75, TILES[16][3] + .55), (SQ + .
 # ---------- sea ----------
 CAMS = {"wide": dict(at=(2.35, -25, .5), tan=.56, pitch=.6, size=(1920, 1080), near=.9), "tall": dict(at=(-1.1, -26, .52), tan=.42, pitch=14.0, size=(720, 1280), near=.28)}
 cam = CAMS[VIEW]; W_, H_ = cam["size"]; cx, cy, cz = cam["at"]
-step = .0165; half = math.atan(cam["tan"]) + (.14 if VIEW == "wide" else .34); na = int(2 * half / step); rad = [cam["near"]]
-while rad[-1] < 1500: rad.append(rad[-1] * (1 + step * 1.15))
-rs = np.random.default_rng(5); nr = len(rad); th = np.linspace(-half, half, na); R_, TH = np.meshgrid(rad, th, indexing="ij"); cell = R_ * step
-R2 = R_ + rs.uniform(-.3, .3, R_.shape) * cell; TH2 = TH + rs.uniform(-.3, .3, R_.shape) * step
-WX = cx + R2 * np.sin(TH2); WY = cy + R2 * np.cos(TH2); PH = rs.uniform(0, TAU, R_.shape); PH2 = rs.uniform(0, TAU, R_.shape); FR = rs.integers(2, 5, R_.shape)
-dist = np.hypot(WX, WY) - np.interp(np.arctan2(WY, WX) % TAU, ang + [TAU], SHORE + [SHORE[0]]); calm = 1 / (1 + (R_ / 55) ** 2)
+step = .0165; half = math.atan(cam["tan"]) + (.14 if VIEW == "wide" else .34); rs = np.random.default_rng(5)
 # Every wave rolls from the island toward the camera, a whole number of times per loop, all at about the same speed.
 WAVES = []
 for wl, turn, amp in ((5.0, .12, .044), (2.9, -.3, .044), (1.7, .36, .032), (1.05, -.15, .019), (.72, .5, .010), (.5, -.55, .006)):
@@ -359,32 +361,50 @@ def height(x, y, t):
     z = 0; size = step * np.hypot(x - cx, y - cy)
     for amp, wl, kx, ky, n, ph in WAVES: z = z + amp * np.clip(1.6 - 4 * size / wl, 0, 1) * (2 * ((np.sin(kx * x + ky * y + n * TAU * t + ph) + 1) / 2) ** 1.7 - .8)       # sharper tops, flatter troughs
     return z * np.clip(.18 + shoredist(x, y) * .28, .12, 1) / (1 + (np.hypot(x - cx, y - cy) / 70) ** 2)
-def waves(t): return height(WX, WY, t) + cell * (.045 * np.sin(PH + FR * TAU * t) + .015 * np.sin(PH2 - TAU * t))
-idx = np.arange(nr * na).reshape(nr, na); q0, q1, q2, q3 = (a.ravel() for a in (idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1])); flip = (np.add.outer(np.arange(nr - 1), np.arange(na - 1)) % 2).ravel().astype(bool)
-tris = np.concatenate([np.where(flip[:, None], np.stack([q0, q1, q2], 1), np.stack([q0, q1, q3], 1)), np.where(flip[:, None], np.stack([q0, q2, q3], 1), np.stack([q1, q2, q3], 1))])[:, ::-1]
-sea = bpy.data.meshes.new("sea"); co = np.stack([WX, WY, waves(0)], -1).reshape(-1, 3); sea.from_pydata(co.tolist(), [], tris.tolist())
-deep, mid_, shal = (np.array(lin(c)) for c in ("#0a6fbe", "#12a0cf", "#7ff0dc")); u = np.clip(dist.ravel() / 1.5, 0, 1)[:, None] ** .8; w = np.clip((dist.ravel() - 1) / 7, 0, 1)[:, None]
-col = (shal * (1 - u) + mid_ * u) * (1 - w) + deep * w; fc = np.clip(col[tris].mean(1) * rs.uniform(.9, 1.1, (len(tris), 1)), 0, 1); at = sea.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
-at.data.foreach_set("color", np.repeat(np.concatenate([fc, np.ones((len(fc), 1))], 1), 3, 0).astype(np.float32).ravel()); sea.materials.append(material("sea", rough=.2, spec=.45, haze=170)); SEACOL = at
-TX, TY = WX.ravel()[tris].mean(1), WY.ravel()[tris].mean(1); far_ = np.hypot(TX - cx, TY - cy); open_ = np.clip(shoredist(TX, TY) / 3 - .3, 0, 1); speck = rs.uniform(-.05, .05, len(tris))
-crest_c, foam_c = np.array(lin("#41cfe6")), np.array((.93, .98, 1.0))
+# The facets lie on the moving water. Rings of squares surround the camera, each ring twice as coarse as the one inside it;
+# near its outer edge a ring's corners slide onto the next ring's, so nothing pops as the water carries it closer.
+CF, CL = (cx - HX) * FWD.x + (cy - HY) * FWD.y, (cx - HX) * SIDE_.x + (cy - HY) * SIDE_.y; REACH = 40
+RINGS = [(RUN / 2 ** m, 2 ** m) for m in range(7, -1, -1)]; HASH = [rs.uniform(-1, 1, (n_, 512, 5)) for _, n_ in RINGS]
+def corner(q, i, j_, t):       # where a corner of ring q lies now, with its share of unevenness
+    c, n_ = RINGS[q]; h = HASH[q][i % n_, j_ % 512]; return i * c - RUN * t + .28 * c * h[..., 0], j_ * c + .28 * c * h[..., 1], c * (.05 * h[..., 2] + .012 * np.sin(TAU * t * 2 + 3 * h[..., 3]))
+def surface(t):
+    V, F_, K, o, hole = [], [], [], 0, None
+    for q, (c, n_) in enumerate(RINGS):
+        c2 = 2 * c; si, sj = math.floor((CF + RUN * t) / c2 + 1e-9), math.floor(CL / c2); i, j_ = np.meshgrid(np.arange(2 * (si - REACH), 2 * (si + REACH) + 1), np.arange(2 * (sj - REACH), 2 * (sj + REACH) + 1), indexing="ij")
+        f, l_, up = corner(q, i, j_, t)
+        if q + 1 < len(RINGS):
+            f2, l2, up2 = corner(q + 1, i // 2, j_ // 2, t); d = np.maximum(abs(i * c - RUN * t - CF), abs(j_ * c - CL)) / (REACH * c2); m = np.clip((d - .62) / .3, 0, 1); f, l_, up = f + (f2 - f) * m, l_ + (l2 - l_) * m, up + (up2 - up) * m
+        x, y = HX + FWD.x * f + SIDE_.x * l_, HY + FWD.y * f + SIDE_.y * l_; keep = np.ones((i.shape[0] - 1, i.shape[1] - 1), bool)
+        if hole: a, b_ = hole[0] - i[0, 0], hole[1] - j_[0, 0]; keep[a:a + 2 * REACH, b_:b_ + 2 * REACH] = False
+        hole = (si - REACH, sj - REACH); mx, my = x[:-1, :-1] - cx, y[:-1, :-1] - cy; keep &= (abs(np.arctan2(mx, my + 2.5 * c + .3)) < half + .12) & (my > -2 * c - .2)
+        ii, jj = np.nonzero(keep); w = i.shape[1]; p0 = ii * w + jj; p1, p2, p3 = p0 + 1, p0 + w + 1, p0 + w; h = HASH[q][i[ii, jj] % n_, j_[ii, jj] % 512]; e = (h[:, 3] > 0)[:, None]
+        T1, T2 = np.where(e, np.stack([p0, p1, p2], 1), np.stack([p0, p1, p3], 1)), np.where(e, np.stack([p0, p2, p3], 1), np.stack([p1, p2, p3], 1)); tr = np.concatenate([T1, T2]); used, inv = np.unique(tr, return_inverse=True)
+        V.append(np.stack([x.ravel()[used], y.ravel()[used], up.ravel()[used]], 1)); F_.append(inv.reshape(-1, 3) + o); K.append(np.concatenate([np.stack([h[:, 4], h[:, 2]], 1), np.stack([h[:, 0], h[:, 1]], 1)])); o += len(used)
+    V, F_, K = np.concatenate(V), np.concatenate(F_)[:, ::-1], np.concatenate(K); V[:, 2] += height(V[:, 0], V[:, 1], t); return V, F_, K
+sea = bpy.data.meshes.new("sea"); sea.materials.append(material("sea", rough=.2, spec=.45, haze=170))
+deep, mid_, shal = (np.array(lin(c)) for c in ("#0a6fbe", "#12a0cf", "#7ff0dc")); crest_c, foam_c = np.array(lin("#41cfe6")), np.array((.93, .98, 1.0))
 def paint(t):       # deep blue in the troughs, bright near the tops, white where a top breaks
+    V, F_, K = surface(t); TX, TY = V[F_, 0].mean(1), V[F_, 1].mean(1); sd = shoredist(TX, TY); far_ = np.hypot(TX - cx, TY - cy); open_ = np.clip(sd / 3 - .3, 0, 1); speck = .05 * K[:, 1]
+    u = np.clip(sd / 1.5, 0, 1)[:, None] ** .8; w = np.clip((sd - 1) / 7, 0, 1)[:, None]; fc = np.clip(((shal * (1 - u) + mid_ * u) * (1 - w) + deep * w) * (1 + .1 * K[:, :1]), 0, 1)
     z = height(TX, TY, t); lift = np.clip((z + .015) / .12, 0, 1)[:, None] * open_[:, None] * np.clip((far_ - .2) / 2.2, .3, 1)[:, None]
-    patch = np.sin(1.7 * TX - .9 * TY + 1) * .5 + np.sin(.7 * TX + 2.3 * TY) * .5
+    mf, ml = (TX - HX) * FWD.x + (TY - HY) * FWD.y + RUN * t, (TX - HX) * SIDE_.x + (TY - HY) * SIDE_.y; patch = np.sin(TAU * 3 / RUN * mf - .9 * ml + 1) * .5 + np.sin(TAU / RUN * mf + 2.3 * ml) * .5
     white = np.clip((z + speck * .5 + .02 * patch - .098) / .024, 0, 1)[:, None] * open_[:, None] * (np.clip(1.25 - far_ / 60, 0, 1) * np.clip((far_ - 1.1) / 1.4, 0, 1))[:, None]
-    c_ = fc * (1 - .75 * lift) + crest_c * .75 * lift; c_ = c_ * (.82 + .18 * lift) * (1 - white) + foam_c * white
-    SEACOL.data.foreach_set("color", np.repeat(np.concatenate([c_, np.ones((len(c_), 1))], 1), 3, 0).astype(np.float32).ravel())
+    c_ = fc * (1 - .75 * lift) + crest_c * .75 * lift; c_ = c_ * (.82 + .18 * lift) * (1 - white) + foam_c * white; nf = len(F_)
+    sea.clear_geometry(); sea.vertices.add(len(V)); sea.vertices.foreach_set("co", V.astype(np.float32).ravel()); sea.loops.add(3 * nf); sea.loops.foreach_set("vertex_index", F_.astype(np.int32).ravel()); sea.polygons.add(nf); sea.polygons.foreach_set("loop_start", np.arange(0, 3 * nf, 3, dtype=np.int32)); sea.update(calc_edges=True); sea.shade_flat()
+    sea.color_attributes.new("Col", "FLOAT_COLOR", "CORNER").data.foreach_set("color", np.repeat(np.concatenate([c_, np.ones((nf, 1))], 1), 3, 0).astype(np.float32).ravel())
 sea_o = bpy.data.objects.new("sea", sea); sc.collection.objects.link(sea_o)
 def surf_mesh(name, inner, outer, a0):
     b = Build(); vs = [(0, 0, 0)] * (SEG * 2 * 2); fs = [(i, (i + 1) % (2 * SEG), 2 * SEG + (i + 1) % (2 * SEG), 2 * SEG + i) for i in range(2 * SEG)]; b.add(vs, fs, [(1, .97, .94, a0 * rnd.uniform(.55, 1)) for _ in fs], 0); return b.done(name, foam), inner, outer
 FOAM = [surf_mesh("surf", -.1, .1, .9), surf_mesh("surf2", .3, .36, .45)]; fph = [rnd.random() * TAU for _ in range(2 * SEG)]
 
 # ---------- horizon, clouds, sky ----------
-cloud = Build()
-for az, el, d, s in ((-30, 9.5, 150, 9), (-12, 4.6, 230, 9), (7, 8.6, 170, 8), (20, 4.2, 240, 10), (29, 11, 140, 9), (-24, 3.2, 300, 9), (3, 2.3, 330, 9), (-22, 6.2, 300, 17), (17, 5.4, 320, 16), (-15, 17, 120, 8), (12, 19, 110, 8), (33, 2.6, 320, 9)):
-    a = math.radians(az); X, Y, Z = cx + d * math.sin(a), cy + d * math.cos(a), cz + d * math.tan(math.radians(el))
-    for q in range(6): k = 1 - abs(q - 2.5) / 3.6; blob(cloud, T(X + (q - 2.5) * s * .62, Y + rnd.uniform(-2, 2), Z + rnd.uniform(-.1, .2) * s * k, -a), s * .56 * k + 1, s * .5 * k + 1, s * .4 * k + .5, lin("#ffffff"), .1, 2, .02, -s * .13)
-CLOUD = cloud.done("clouds", material("clouds", rough=1, spec=0, emit=.34, haze=900))
+# Clouds come from the point the boat is steering for, spread, and pass overhead. Each takes the next one's place in one loop.
+CLOUDS, CMAT, LANE = [], material("clouds", rough=1, spec=0, emit=.34, haze=900), 4
+for X, Z, s, ph in ((-128, 40, 9, .1), (-74, 30, 9.5, .55), (-30, 37, 8, .85), (14, 29, 9, .3), (52, 38, 9.5, .7), (104, 31, 9, .0)):
+    b = Build()
+    for q in range(6): k = 1 - abs(q - 2.5) / 3.6; blob(b, T((q - 2.5) * s * .62, rnd.uniform(-2, 2), rnd.uniform(-.1, .2) * s * k), s * .56 * k + 1, s * .5 * k + 1, s * .4 * k + .5, lin("#ffffff"), .1, 2, .02, -s * .13)
+    first = b.done("cloud", CMAT); CLOUDS.append((first, X, Z, ph / LANE))
+    for q in range(1, LANE): o = first.copy(); sc.collection.objects.link(o); CLOUDS.append((o, X, Z, (q + ph) / LANE))
 world = bpy.data.worlds.new("sky"); sc.world = world; world.use_nodes = True; n, l = world.node_tree.nodes, world.node_tree.links; bg = n["Background"]
 tc = n.new("ShaderNodeTexCoord"); sep = n.new("ShaderNodeSeparateXYZ"); ramp = n.new("ShaderNodeValToRGB"); l.new(tc.outputs["Generated"], sep.inputs[0]); l.new(sep.outputs["Z"], ramp.inputs[0])
 stops = [(0, "#d9f4ff"), (.035, "#b9e9ff"), (.10, "#83d3fb"), (.19, "#4fb8f3"), (.36, "#2f9ae8"), (.7, "#2a86d8"), (1, "#2a80d0")]; cr = ramp.color_ramp; cr.interpolation = "LINEAR"
@@ -415,15 +435,20 @@ def ride(o, x, y, up, t):       # lay loose foam on the moving surface
     z = np.where(shoredist(x, y) > .5, height(x, y, t) + up, -3); o.data.vertices.foreach_set("co", np.stack([x, y, z], -1).astype(np.float32).ravel()); o.data.update()
 def pose(f):
     t = (f % N) / N; p = TAU * t
-    co[:, 2] = waves(t).ravel(); sea.vertices.foreach_set("co", co.astype(np.float32).ravel()); sea.update()
+    co_.location = (cx, cy, cz + .014 * math.sin(2 * p) + .006 * math.sin(3 * p + 1)); co_.rotation_euler = (math.radians(90 - cam["pitch"] + .16 * math.sin(2 * p + .9)), math.radians(.3 * math.sin(p + .4) + .12 * math.sin(3 * p)), 0)       # the viewer is afloat too
+    for o, X, Z, ph in CLOUDS:
+        u = (ph + t / LANE) % 1; d = 430 * (52 / 430) ** u; k = min(1, u / .16) ** .8; o.location = (cx + FWD.x * d + SIDE_.x * -X, cy + FWD.y * d + SIDE_.y * -X, Z); o.scale = (max(.001, k),) * 3; o.rotation_euler = (0, 0, HEAD - TAU / 4)
     for i, o in enumerate(MILLOB): o.rotation_euler = (0, p * (1 if i == 0 else 1) + i * .4, 0)
     paint(t); H = lambda x, y: float(height(np.float64(x), np.float64(y), t)); at_ = lambda f, l_: (HX + (FWD.x * f + SIDE_.x * l_) * HS, HY + (FWD.y * f + SIDE_.y * l_) * HS)
     zb, zs, zl, zr = H(*at_(.55, 0)), H(*at_(-.55, 0)), H(*at_(0, .25)), H(*at_(0, -.25))
     SHIP.location = (HX, HY, (zb + zs + zl + zr) / 4 + .015); SHIP.scale = (HS,) * 3; SHIP.rotation_euler = (math.atan2(zl - zr, .5 * HS) * .5 + math.radians(2.5) * math.sin(2 * p), -math.atan2(zb - zs, 1.1 * HS) * .6 - .03, HEAD)
-    f, l_ = WAKE_A.T; l_ = l_ + np.sign(l_) * .022 * np.sin(9 * f + 12 * p) * np.minimum(1, abs(f - .7)); ride(WAKE_O, HX + (FWD.x * f + SIDE_.x * l_) * HS, HY + (FWD.y * f + SIDE_.y * l_) * HS, .012, t)
-    lat, off, ph, ln, wd, sk = FLECK_A.T[:, :, None]; u = (ph + t) % 1; f = off + FLOW * (.5 - u); g = np.sin(np.pi * u) ** .6 * ~((abs(lat) < .35 * HS) & (f > -.7 * HS) & (f < .8 * HS))
+    ph, f0, l0, sp, *quad, a0 = WAKE_A.T; u = (ph + WAKE_N * t) % 1; f = f0 - 3.4 * u; l_ = l0 + sp * 3.4 * u; g = np.minimum(1, u / .04) * (1 - u) ** .5 * (1 + .5 * u); q_ = np.stack(quad, 1).reshape(-1, 4, 2) * g[:, None, None]; f, l_ = f[:, None] + q_[..., 0], l_[:, None] + q_[..., 1]
+    ride(WAKE_O, HX + (FWD.x * f + SIDE_.x * l_) * HS, HY + (FWD.y * f + SIDE_.y * l_) * HS, .012, t); a = np.ones((len(ph), 4, 4), np.float32); a[..., 3] = (a0 * (1 - u) ** .8)[:, None]; WAKE_O.data.color_attributes["Col"].data.foreach_set("color", a.ravel())
+    lat, f, ln, wd, sk = FLECK_A.T[:, :, None]; f = f - RUN * t; g = np.clip((RUN * 1.0 - f) / 3, 0, 1) * ~((abs(lat) < .3 * HS) & (f > -2.2 * HS) & (f < .8 * HS)) * np.clip(np.hypot(f - CF, lat - CL) / 3, .22, 1)       # smaller right by the viewer
     df = np.concatenate([-wd, -wd, wd, wd * .7], 1); dl = np.concatenate([-ln, ln * .8, ln, -ln * .9], 1); f = f + (df + sk * dl) * g; l_ = lat + dl * g
     ride(FLECK_O, HX + FWD.x * f + SIDE_.x * l_, HY + FWD.y * f + SIDE_.y * l_, .01, t)
+    for i, (o, l_, f) in enumerate(BUOYS):
+        f = f - RUN * t; x, y = HX + FWD.x * f + SIDE_.x * l_, HY + FWD.y * f + SIDE_.y * l_; o.location = (x, y, H(x, y) + .01); k = .82 * min(1, max(.001, (12.5 - f) / 3)); o.scale = (k,) * 3; o.rotation_euler = (.16 * math.sin(3 * p + l_), .13 * math.sin(2 * p + 2 * l_), 0); o.hide_render = f > 12.5 or f < CF - .6
     for o, a_, b_ in FOAM:
         vs = []
         for ring in (0, 1):
