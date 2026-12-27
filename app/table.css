@@ -3,7 +3,7 @@
  --ink:#3a2412;--ink-soft:#6b4c2e;--parchment:#fbeecb;--parchment-2:#f1dcab;--edge:#5a3518;
  --wood:#8a5429;--wood-dark:#5d3517;--wood-deep:#3d210d;--gold:#ffc83d;--gold-dark:#b9780c;
  --yes:#4fae3a;--yes-dark:#2d7520;--no:#dc4a37;--no-dark:#962a1b;--blue:#2f8fdd;--blue-dark:#17588f;
- --sea:#1d8fd6;--game-font:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",system-ui,sans-serif;
+ --sea:#1d8fd6;
  --grain-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='240'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .16' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .16 0 0 0 0 .07 0 0 0 0 .01 0 0 0 1.500 -.55'/%3E%3C/filter%3E%3Crect width='600' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
 }
 html,body{margin:0;min-height:100%;background:var(--sea);color:var(--ink);font-family:var(--game-font)}

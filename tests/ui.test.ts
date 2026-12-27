@@ -115,6 +115,14 @@ assert(readFileSync(resolve("app/table.css"),"utf8").includes("@media(prefers-re
 // Waves, boats and a raised raider may idle; anything asking for a click beats a few times and then stops.
 for(const [,name] of css.matchAll(/animation:([\w-]+)[^;}]*infinite/g))assert(["swell","boat-rock","raider-hover","voyage"].includes(name),"Unexpected endless animation: "+name);
 assert(!readFileSync(resolve("index.html"),"utf8").includes("Gather. Trade. Build."));
+// Phones lack the fonts a PC has, so every font must be one the game serves itself.
+const fonts=readFileSync(resolve("app/fonts.css"),"utf8"), served=[...fonts.matchAll(/@font-face\{font-family:"([^"]+)";src:url\("\/([^"]+)"\)/g)];
+assert.deepEqual([...new Set(served.map(font=>font[1]))],["Caprasimo","Ubuntu"]);
+for(const [,,file] of served)assert(existsSync(resolve("public",file)),"Missing font: "+file);
+assert(/--game-font:"Ubuntu"/.test(fonts)&&/--title-font:"Caprasimo"/.test(fonts));
+const loaded=[...readFileSync(resolve("app/styles.ts"),"utf8").matchAll(/import "\.\/(.+\.css)"/g)].map(match=>match[1]);
+for(const name of loaded.filter(name=>name!=="fonts.css"))assert(!/Cooper Black|Trebuchet|Arial|Georgia|Segoe/.test(readFileSync(resolve("app",name),"utf8")),name+" names a font only some devices have");
+for(const page of ["index.html","board-preview/index.html"]){const html=readFileSync(resolve(page),"utf8");assert(html.includes('.boot b{font:900 clamp(34px,6vw,60px)/1 "Caprasimo"')&&html.includes('href="/fonts/caprasimo.woff2" crossorigin'),page+" loading screen font");}
 
 // Compile the real components, not snapshots copied into the tests. This verifies server rendering,
 // useful labels, disabled controls, and content. It is not a substitute for browser interaction QA.

@@ -38,8 +38,8 @@
 .title-world video{opacity:0;transition:opacity .6s}.title-world video.playing{opacity:1}
 .title-content{display:contents}
 .game-title{grid-column:1/-1;margin:0;text-align:center}
-.game-title h1{margin:0;font:900 min(8.6vw,19vh,176px)/1 "Cooper Black","Arial Rounded MT Bold",Georgia,serif;letter-spacing:-.02em;white-space:nowrap;color:#ffd95e;-webkit-text-stroke:.16em #4a2a10;paint-order:stroke fill;text-shadow:0 .09em 0 #2b1808,0 .16em .3em #0a2c4a66}
-.game-title h1 i{color:#fff;font:900 .66em "Cooper Black",Georgia,serif}
+.game-title h1{margin:0;font:900 min(8.6vw,19vh,176px)/1 var(--title-font);letter-spacing:-.02em;white-space:nowrap;color:#ffd95e;-webkit-text-stroke:.16em #4a2a10;paint-order:stroke fill;text-shadow:0 .09em 0 #2b1808,0 .16em .3em #0a2c4a66}
+.game-title h1 i{color:#fff;font:900 .66em var(--title-font)}
 .title-actions{grid-area:2/2;align-self:center;margin-block:18px}
 .title-content>.menu-error{grid-area:3/2;margin:0;text-align:center}
 .title-footer{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:13px;text-shadow:0 1px 3px #0a2c4a}

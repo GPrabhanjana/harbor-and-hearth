@@ -17,7 +17,7 @@
 
 .lobby-page{min-height:100vh;background:radial-gradient(ellipse at 30% 30%,#6fcdf5,#2a9fe2 50%,#1467a8);color:var(--ink);font-family:var(--game-font)}
 .lobby-page>header{height:70px;border-bottom:4px solid var(--wood-deep);background:var(--grain-image),linear-gradient(#a2683a,#7c4a23)}
-.lobby-page .brand{font:900 24px "Cooper Black","Arial Rounded MT Bold",Georgia,serif;letter-spacing:0;color:#ffd95e;-webkit-text-stroke:5px #3d210d;paint-order:stroke fill}.lobby-page .brand i{color:#fff}.lobby-page .logo-mark{-webkit-text-stroke:0}
+.lobby-page .brand{font:900 24px var(--title-font);letter-spacing:0;color:#ffd95e;-webkit-text-stroke:5px #3d210d;paint-order:stroke fill}.lobby-page .brand i{color:#fff}.lobby-page .logo-mark{-webkit-text-stroke:0}
 .lobby-page .quiet{min-height:42px;padding:0 14px;border:2px solid var(--no-dark);border-radius:12px;background:var(--no);color:#fff;font-weight:800;box-shadow:0 3px 0 var(--no-dark)}
 .lobby-wrap{padding-block:36px;gap:36px}
 .lobby-main h1{margin:0;font:900 40px var(--game-font);color:#fff;-webkit-text-stroke:7px #17426b;paint-order:stroke fill}.lobby-main .sub{margin:6px 0 0;color:#fff;font-size:15px;font-weight:600;text-shadow:0 1px 2px #0d3f6a}
@@ -39,7 +39,7 @@
 /* Finding the table: the island is laid while you wait, then a boat keeps sailing past it. */
 .loading-screen{position:relative;isolation:isolate;min-height:var(--app-height,100dvh);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:radial-gradient(ellipse at 50% 42%,#6fcdf5 0,#2a9fe2 48%,#1467a8 100%);color:var(--ink);font-family:var(--game-font);text-align:center}
 .loading-waves{position:absolute;inset:-30px;z-index:-1;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='130'%3E%3Cpath d='M22 26q9 8 18 0t18 0M108 92q9 8 18 0t18 0' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");opacity:.2;animation:swell 11s ease-in-out infinite alternate}
-.loading-title{margin:0;font:900 clamp(34px,6vw,60px)/1 "Cooper Black","Arial Rounded MT Bold",Georgia,serif;color:#ffd95e;-webkit-text-stroke:10px #4a2a10;paint-order:stroke fill;text-shadow:0 6px 0 #2b1808}.loading-title i{font-style:normal;color:#fff;font-size:.7em}
+.loading-title{margin:0;font:900 clamp(34px,6vw,60px)/1 var(--title-font);color:#ffd95e;-webkit-text-stroke:10px #4a2a10;paint-order:stroke fill;text-shadow:0 6px 0 #2b1808}.loading-title i{font-style:normal;color:#fff;font-size:.7em}
 .loading-island{width:min(560px,92vw);height:auto;max-height:50vh;overflow:visible}
 .loading-tile{transform-box:fill-box;transform-origin:center;animation:tile-lay .38s cubic-bezier(.2,.8,.3,1) calc(.15s + var(--i)*.13s) backwards}.loading-tile text{font-size:15px}
 .loading-island .shallows polygon,.loading-island .beach polygon{animation:sand-in .3s ease-out calc(.1s + var(--i)*.13s) backwards}.loading-island .shallows polygon{stroke-width:30}.loading-island .beach polygon{stroke-width:14}

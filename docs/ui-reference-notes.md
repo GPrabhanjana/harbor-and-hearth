@@ -48,8 +48,12 @@ Cards always travel from where they came from to where they go: tile to player, 
 - Easing: https://web.dev/articles/choosing-the-right-easing
 - Highlights shown before the dice finish, reported as a bug: https://da.boardgamearena.com/bug?id=81141
 
+## Fonts
+
+Caprasimo (title and loading screen) and Ubuntu (everything else) are served from `public/fonts`, so phones show the same letters as computers. They are free stand-ins for Cooper Black and Trebuchet MS, which may not be put on a website; they were picked by comparing width and shape on the real title and buttons. (https://fonts.google.com/specimen/Caprasimo/about)
+
 No artwork was copied from the reference games. Terrain and pieces are original SVG and CSS; the dice are Kenney's.
 
 ## Netlify badge
 
-The free plan's badge is fixed to the bottom right and cannot be moved. `--badge-space` in `app/mobile.css` keeps controls clear of it.
+The badge is turned off. If it returns, `--badge-space` in `app/mobile.css` keeps controls clear of it.
