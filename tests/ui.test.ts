@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {readFileSync, unlinkSync} from "node:fs";
+import {existsSync, readFileSync, statSync, unlinkSync} from "node:fs";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {build} from "esbuild";
@@ -97,6 +97,11 @@ assert(bankDeals>40&&bankDeals<400,"Exercise both accepted and refused bank trad
     assert.throws(()=>applyAction(s,"a","bankTrade",bad));
 }
 
+{ // The lobby states the winning score, so it has to follow the pace both ways.
+  const s=createRoom("PACE42","A","a","ta",validateSettings({}));
+  for(const [variant,points] of [["swift",8],["classic",10],["swift",8],["generous",10]] as const){applyAction(s,"a","updateSettings",{variant});assert.equal(s.settings.targetPoints,points,variant);}
+}
+
 const source=readFileSync(resolve("app/game-client.tsx"),"utf8");
 for(const filler of ["No account needed","Your friends. Your table.","A table for your crew","Original island adventures.","GATHER · TRADE · BUILD","MotionControl","harbor-reduced-motion"]){
   assert(!source.includes(filler),"Removed copy/control: "+filler);
@@ -108,7 +113,7 @@ const css=["globals","table","card-feedback","title-screen","review-polish","lob
 for(const loop of ["target-glow","dice-ready"])assert(!css.includes(loop),"Idle looping animation is back: "+loop);
 assert(readFileSync(resolve("app/table.css"),"utf8").includes("@media(prefers-reduced-motion:reduce)"));
 // Waves, boats and a raised raider may idle; anything asking for a click beats a few times and then stops.
-for(const [,name] of css.matchAll(/animation:([\w-]+)[^;}]*infinite/g))assert(["swell","boat-rock","raider-hover","voyage","title-tide","island-ripple"].includes(name),"Unexpected endless animation: "+name);
+for(const [,name] of css.matchAll(/animation:([\w-]+)[^;}]*infinite/g))assert(["swell","boat-rock","raider-hover","voyage"].includes(name),"Unexpected endless animation: "+name);
 assert(!readFileSync(resolve("index.html"),"utf8").includes("Gather. Trade. Build."));
 
 // Compile the real components, not snapshots copied into the tests. This verifies server rendering,
@@ -133,6 +138,14 @@ try{
   assert(loading.includes("Room ABC234")&&!loading.includes("Try again"),"Help waits until loading is slow");
   assert(renderToStaticMarkup(createElement(ui.LoadingScreen,{code:"ABC234",hosting:false,problem:"No answer",retry:noop,home:noop})).includes("Try again"));
   const home=renderToStaticMarkup(createElement(ui.Landing,{screen:"home",settings:game.settings,setScreen:noop,error:""}));
+  // The picture always comes first; the video is only added in the browser, so it can be skipped to save motion or data.
+  assert(home.includes("/home/island-wide.webp")&&home.includes("/home/island-tall.webp")&&!home.includes("<video"),"Home starts with a still picture");
+  for(const shot of ["wide","tall"]){
+    assert(existsSync(resolve(`public/home/island-${shot}.webp`))&&statSync(resolve(`public/home/island-${shot}.mp4`)).size<6_000_000,"Home video is present and small: "+shot);
+  }
+  const scene=readFileSync(resolve("app/home-scene.tsx"),"utf8"),tall=scene.match(/TALL = "([^"]+)"/)![1];
+  assert(css.includes(`@media${tall}{`)&&readFileSync(resolve("index.html"),"utf8").includes(tall),"Page, styles and preload agree on which picture to use");
+  assert(scene.includes("prefers-reduced-motion")&&scene.includes("saveData"));
   assert(home.includes("Built by")&&home.includes("gprabhanjana.netlify.app"));
   assert(home.includes("Create room")&&home.includes("Join with code")&&home.includes("Practice"));
   assert(home.includes('name="playerName"')&&!home.includes("Island size"),"Name is entered on the main menu; settings belong only in the lobby");
@@ -140,6 +153,7 @@ try{
   const lobby=renderToStaticMarkup(createElement(ui.Lobby,{game:{...game,status:"lobby"},act:async()=>true,leave:noop,setToast:noop}));
   assert.equal((lobby.match(/class="seat (?:open|occupied)"/g)||[]).length,8);
   assert(lobby.includes("Island size")&&!lobby.includes("<span>Players</span>")&&!lobby.includes("Use Island"));
+  assert(lobby.includes("6s and 8s never touch")&&lobby.includes("First to 10 points wins"),"Layout and Pace explain themselves");
   for(const [size,players,expected]of [["standard",4,""],["compact",1,""],["compact",8,"too small"],["grand",3,"too large"]] as const){
     const warning=renderToStaticMarkup(createElement(ui.MapRecommendation,{size,players}));
     if(expected)assert(warning.includes(expected));else assert.equal(warning,"");

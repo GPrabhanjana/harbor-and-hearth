@@ -1,7 +1,5 @@
 /* Game-menu treatment: illustrated world, tactile paper controls, no marketing sections. */
-.title-screen{grid-template-columns:minmax(0,1fr) minmax(300px,390px);padding-top:74px;background:radial-gradient(ellipse at 27% 43%,#639b8d 0,#367b7d 48%,#214f5a 100%)}
-.title-topline{position:absolute;inset:22px 32px auto;display:flex;align-items:center;justify-content:space-between;color:#e5e9ca;font-size:12px;gap:16px}
-.title-topline>span{display:flex;align-items:center;gap:9px}.title-topline svg{width:17px;height:17px}
+
 .title-actions{border:2px solid #304d43;background:#e9d6a5;border-radius:18px;padding:22px;gap:18px;box-shadow:inset 0 0 0 4px #f8e8bd,0 7px 0 #223e3a,0 20px 34px #183c3e3b}
 .menu-play{min-height:62px;border-radius:9px}
 .menu-play.join{background:#f8edcd}
@@ -10,31 +8,23 @@
 .menu-resume{display:grid;grid-template-columns:22px 1fr 18px;align-items:center;gap:10px;background:#395e4d;color:#fff1cb;border:1px solid #213e32;border-radius:9px;padding:12px;text-align:left;min-height:60px}
 .menu-resume>svg{width:19px;height:19px}.menu-resume span{font-weight:700;font-size:13px}.menu-resume small{display:block;font-size:10px;letter-spacing:.16em;opacity:.8;margin-top:4px}
 .menu-error{background:#fff0d4;color:#8e3f31;border-radius:8px;padding:12px;font-size:12px}
-.title-floating-cards{position:absolute;bottom:13%;left:18%;display:flex;gap:5px;transform:rotate(-9deg);filter:drop-shadow(0 6px 3px #20463f50)}
-.title-floating-cards .resource-card{height:89px;width:61px;border:2px solid #f2dfad;transform:rotate(-9deg)}.title-floating-cards .resource-card:nth-child(2){transform:translateY(-10px)}.title-floating-cards .resource-card:nth-child(3){transform:rotate(12deg)}
-.title-floating-cards .resource-glyph{width:32px;height:32px}.title-floating-cards .resource-card small{font-size:8px}
-.title-table-pieces{position:absolute;left:47%;bottom:13%;display:flex;align-items:flex-end;gap:12px;pointer-events:none;filter:drop-shadow(0 5px 2px #23493c55)}
-.title-table-pieces .kenney-die{width:38px;height:38px;transform:rotate(-15deg)}.title-table-pieces .kenney-die:nth-child(2){transform:translateY(10px) rotate(14deg)}
-.title-table-pieces .build-piece{width:45px;height:45px;color:#edb65b}.title-table-pieces .build-piece:last-child{color:#dd7458}
+
 .title-screen button:focus-visible,.title-screen a:focus-visible{outline:3px solid #fff6d7;outline-offset:5px}
 .connection-banner{position:fixed;z-index:200;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:9px;max-width:calc(100vw - 16px);width:max-content;background:#fff3b8;border:2px solid var(--gold-dark);box-shadow:0 4px 0 var(--gold-dark);border-radius:10px;padding:9px 12px;color:#5a3a05;font:700 13px/1.4 var(--game-font);flex-wrap:wrap}
 .connection-banner button{border:1px solid #a59b73;border-radius:5px;padding:4px 8px;background:#fff8e5;min-height:30px}
 .connection-dot{width:8px;height:8px;background:#b97536;border-radius:50%;flex:none}
 .accessible-panel{position:fixed!important;z-index:110;top:50%;left:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 40px);margin:0!important;outline:none;animation:dialog-appear .18s ease-out}
 @keyframes dialog-appear{from{opacity:0}to{opacity:1}}
-.title-floating-cards .resource-card{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px;background:var(--resource);color:#fff4d1;border-radius:8px}
+
 .panel-backdrop{z-index:109!important}
-@media(max-width:1000px){.title-table-pieces{left:35%;bottom:14%;gap:7px}.title-table-pieces .build-piece{width:34px;height:34px}.title-table-pieces .kenney-die{width:28px;height:28px}.title-floating-cards{left:10%;bottom:18%}}
-@media(max-width:600px){.title-screen{padding-top:76px}.title-topline{inset:15px 18px auto;font-size:10px}.title-topline>span{gap:5px}.title-topline .motion-control{font-size:10px;padding-inline:7px}.title-island{top:177px}.game-title{margin-bottom:155px}.title-floating-cards,.title-table-pieces{display:none}.title-actions{padding:18px;gap:17px}.title-crew{font-size:9px;gap:6px}.title-footer{position:static;display:none}.title-content{padding-bottom:16px}.title-screen .welcome-card{max-height:calc(100dvh - 24px)}}
-@media(max-height:650px) and (min-width:601px){.title-screen{padding-top:60px}.title-topline{top:12px}.title-actions{padding:16px;gap:12px}.menu-play{min-height:48px}.title-table-pieces,.title-floating-cards{display:none}.game-title h1{font-size:52px}.game-title{margin-bottom:18px}.menu-resume{min-height:48px;padding:8px}}
+
+@media(max-width:600px){.title-actions{padding:18px;gap:17px}.title-screen .welcome-card{max-height:calc(100dvh - 24px)}}
+@media(max-height:650px) and (min-width:601px){.title-actions{padding:16px;gap:12px}.menu-play{min-height:48px}.menu-resume{min-height:48px;padding:8px}}
 
 /* Practical guide and stable interaction surfaces. */
 .table-menu.popover-menu{position:relative;inset:auto;max-height:var(--radix-popover-content-available-height);overflow-y:auto;z-index:60;outline:none}
 .table-menu.popover-menu button:focus-visible,.table-menu.popover-menu select:focus-visible{outline:2px solid var(--gold-dark);outline-offset:1px}
-.title-footer{justify-content:center;font-size:11px;color:#e0e8cd}
-.title-footer a{color:inherit;text-decoration:underline;text-underline-offset:3px;padding-block:8px}
-.title-footer span:last-child{display:block}
-.title-screen{padding-top:40px}
+
 .accessible-panel{display:flex;flex-direction:column}
 .accessible-panel>header{flex-shrink:0}
 .accessible-panel .panel-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
@@ -68,12 +58,7 @@
 .guide-rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .guide-rates span{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;border-radius:8px;background:#fff6dc;padding:8px;font-size:11px}
 .guide-rates b{font-size:19px;color:var(--blue-dark)}
-@media(max-width:600px){
- .title-screen{padding-top:28px;padding-bottom:65px;flex-direction:column}
- .title-island{top:140px}
- .title-footer{position:relative;inset:auto;display:flex;flex:none;margin:24px 0 0;font-size:11px}
- .title-content{padding-bottom:0}
-}
+
 @media(max-width:420px){
  .guide-panel .panel-body{padding:12px}
  .guide-costs{grid-template-columns:repeat(2,minmax(0,1fr))}

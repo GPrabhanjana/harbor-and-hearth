@@ -1,9 +1,5 @@
 /* Title and lobby use the same sea, wood and parchment as the table. */
-.title-screen{background:radial-gradient(ellipse at 27% 43%,#6fcdf5 0,#2a9fe2 48%,#1467a8 100%);font-family:var(--game-font)}
-.title-sea{animation:swell 11s ease-in-out infinite alternate}.island-ripple{animation:none}.title-sea path{stroke:#fff;stroke-opacity:.2}
-.title-ornament,.title-compass{display:none}
-.game-title h1{font:900 clamp(50px,5.200vw,80px)/.95 "Cooper Black","Arial Rounded MT Bold",Georgia,serif;letter-spacing:-.02em;color:#ffd95e;-webkit-text-stroke:12px #4a2a10;paint-order:stroke fill;text-shadow:0 8px 0 #2b1808}
-.game-title h1 i{color:#fff;font:900 .600em "Cooper Black",Georgia,serif}
+
 .title-actions{border:4px solid var(--wood-deep);border-radius:20px;background:var(--grain-image),linear-gradient(#a2683a,#7c4a23);box-shadow:inset 0 2px 0 #ffffff40,0 8px 0 var(--wood-deep),0 20px 34px #0a2c4a80;gap:15px}
 .menu-name{border:2px solid var(--edge);border-radius:12px;background:#fffaf0;color:var(--ink-soft)}.title-screen .menu-name input{color:var(--ink);font-weight:700}.menu-name:focus-within{outline:3px solid var(--gold)}
 .menu-play,.menu-play.host,.menu-play.join{border:2px solid var(--yes-dark);border-radius:14px;background:linear-gradient(#8be070,var(--yes) 55%,#3f942c);color:#fff;font-size:19px;font-weight:900;letter-spacing:0;text-shadow:0 2px 0 var(--yes-dark);box-shadow:inset 0 2px 0 #ffffff80,0 5px 0 var(--yes-dark)}
@@ -12,12 +8,12 @@
 .menu-practice{min-height:50px;padding:0 14px;border:2px solid #8a5205;border-radius:14px;background:linear-gradient(#ffe588,var(--gold) 50%,#f2a71b);color:#4a2a05;font-size:16px;font-weight:900;box-shadow:inset 0 2px 0 #fff8d8,0 5px 0 #8a5205}.menu-practice:hover{color:#4a2a05;text-decoration:none;filter:brightness(1.06)}
 .menu-resume{border:2px solid var(--edge);border-radius:14px;background:var(--parchment);color:var(--ink);box-shadow:0 4px 0 var(--edge)}.menu-resume span{font-size:16px}.menu-resume small{font-size:12px}
 .menu-error{border:2px solid var(--no-dark);background:#ffe1d8;color:#8b2314;font-size:14px;font-weight:700}
-.title-floating-cards .resource-card{border:4px solid #fff8e4;outline:1.5px solid #2b1808;background:linear-gradient(var(--resource),var(--resource-2));color:#fff}.title-floating-cards .resource-card small{font-size:10px;font-weight:800}
-.title-footer,.title-footer a{color:#fff;font-size:13px}
+
 .title-screen .welcome-card{border:4px solid var(--wood-deep);border-radius:20px;background:var(--parchment);color:var(--ink);box-shadow:0 8px 0 var(--wood-deep),0 25px 60px #0008}
 .title-screen .welcome-card h2{font:900 28px var(--game-font);color:var(--ink)}.title-screen .welcome-card label{font-size:14px;color:var(--ink)}.title-screen .welcome-card input{border:2px solid #c9a970;border-radius:10px;color:var(--ink);background:#fffaf0;font-weight:700}.title-screen .welcome-card .modal-x{color:var(--ink)}
-@media(max-width:600px){.game-title h1{font-size:clamp(42px,13vw,58px);-webkit-text-stroke-width:10px}}
-@media(orientation:landscape) and (max-height:540px){.game-title h1{font-size:42px;-webkit-text-stroke-width:9px}.menu-practice{min-height:40px}}
+
+@media(orientation:landscape) and (max-height:540px){.menu-practice{min-height:40px}}
+@media(max-width:600px){.title-actions{padding:14px;gap:12px}.menu-play{min-height:54px;padding-block:6px}.menu-resume{min-height:52px;padding-block:6px}.menu-practice{min-height:46px}.title-screen .menu-name input{height:44px}}
 
 .lobby-page{min-height:100vh;background:radial-gradient(ellipse at 30% 30%,#6fcdf5,#2a9fe2 50%,#1467a8);color:var(--ink);font-family:var(--game-font)}
 .lobby-page>header{height:70px;border-bottom:4px solid var(--wood-deep);background:var(--grain-image),linear-gradient(#a2683a,#7c4a23)}
@@ -32,6 +28,7 @@
 .settings-card{padding:20px;border:4px solid var(--wood-deep);border-radius:20px;background:var(--grain-image),linear-gradient(#a2683a,#7c4a23);color:#fff3d0;box-shadow:inset 0 2px 0 #ffffff40,0 7px 0 var(--wood-deep)}
 .settings-head{padding-bottom:12px;margin-bottom:14px;border-color:#2b180873}.settings-head>svg{color:var(--gold);width:28px;height:28px}.settings-head p{font:900 21px var(--game-font)}.settings-head span{font-size:12px;color:#ffe2a6}
 .lobby-select>span,.settings-card .map-picker legend{font-size:14px;font-weight:800;color:#fff3d0}.lobby-select select{border:2px solid var(--wood-deep);border-radius:10px;background:var(--parchment);color:var(--ink);font-weight:700}.lobby-select select:disabled{color:var(--ink-soft);opacity:.9}
+.lobby-select small{grid-column:-2/-1;margin-top:6px;font-size:13px;line-height:1.35;color:#ffe9bd}
 .map-shape-grid button{border-color:var(--wood-deep);background:#2a9fe2;color:#fff;font-weight:800}.map-shape-grid button:hover:not(:disabled){background:#49b3ee}.map-shape-grid button.chosen{background:#1577bf;border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}.map-shape-grid span{font-size:12px}
 .settings-card .map-picker>p,.settings-card .map-recommendation{font-size:13px;color:#ffe9bd}
 .start-game{min-height:58px;border:2px solid var(--yes-dark);background:linear-gradient(#8be070,var(--yes) 55%,#3f942c);color:#fff;font-size:20px;font-weight:900}

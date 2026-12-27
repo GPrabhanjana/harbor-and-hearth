@@ -4,30 +4,18 @@
 .title-screen .menu-name input{width:100%;min-width:0;height:46px;border:0;background:transparent;color:#375443;font-size:16px;outline:none;box-shadow:none}
 .menu-name:focus-within{outline:2px solid #367d70;outline-offset:2px}
 .menu-play:disabled{opacity:.6;cursor:wait}
-.title-screen{position:relative;isolation:isolate;min-height:100dvh;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,400px);align-items:center;gap:4vw;padding:40px clamp(28px,6vw,100px) 70px;background:radial-gradient(ellipse at 28% 38%,#589a91 0%,#367b7d 43%,#255863 100%);color:#fff2ce;font-family:"Trebuchet MS",system-ui,sans-serif}
+
 .title-screen *{box-sizing:border-box}
 .title-world{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
-.title-sea{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);animation:title-tide 24s ease-in-out infinite}
-.title-island{position:absolute;width:min(77vw,1150px);left:-8%;top:50%;transform:translateY(-45%);filter:drop-shadow(0 24px 20px #143c464a)}
-.title-island img{position:relative;width:100%;height:auto;z-index:1}
-.island-ripple{position:absolute;inset:37% 4% 0 17%;border:1px solid #cee0be38;border-radius:50%;transform:rotate(-9deg);animation:island-ripple 8s ease-out infinite;z-index:0}
-.title-compass{position:absolute;left:5%;bottom:8%;width:90px;height:90px;border:1px solid #efdfaa35;border-radius:50%;display:grid;place-items:center;color:#e8e2ba38;transform:rotate(-20deg)}
-.title-compass:before,.title-compass:after{content:"";position:absolute;inset:-10px;border:1px dashed #efdfaa22;border-radius:50%}.title-compass:after{inset:8px;border-style:solid}.title-compass svg{width:40px;height:40px}
-.title-content{grid-column:2;position:relative;width:100%;text-align:center;z-index:1}
-.game-title{margin:0 0 32px;text-align:center;position:relative}
-.title-ornament{display:block;font-size:20px;line-height:1;color:#f4d493;margin-bottom:9px}
-.game-title h1{font:900 clamp(55px,5.4vw,82px)/.91 Georgia,serif;letter-spacing:-.065em;color:#fff1c5;text-shadow:0 3px 0 #886a49,0 6px 0 #21444a,0 9px 15px #143b4355;margin:0}
-.game-title h1 i{font:italic .56em Georgia;color:#f0c071;vertical-align:middle;margin-left:4px}
-.title-ribbon{display:inline-block;background:#e9c789;color:#5c573e;padding:7px 24px;margin-top:23px;border:1px solid #a88e60;border-radius:2px;font-size:9px;font-weight:800;letter-spacing:.22em;box-shadow:0 3px 0 #234b4f88;transform:rotate(-2deg)}
+
 .title-actions{display:flex;flex-direction:column;gap:14px;padding:20px;border:1px solid #c1d4b747;border-radius:22px;background:#234d5466;box-shadow:inset 0 1px 0 #ffffff12,0 10px 30px #18414822}
 .menu-play{min-height:62px;display:grid;grid-template-columns:38px 1fr 18px;align-items:center;gap:12px;padding:10px 17px;border:2px solid #6b623f;border-radius:12px;text-decoration:none;font-size:17px;font-weight:800;color:#435743;background:#f6dfa9;box-shadow:inset 0 2px 0 #fff4d8,0 5px 0 #645238,0 7px 7px #163d4540;transition:filter .15s,box-shadow .15s;letter-spacing:-.025em;text-align:left}
 .menu-play.host{background:#f2ca7c;color:#4b5337;border-color:#a27c46;box-shadow:inset 0 2px 0 #ffdf9b,0 5px 0 #86673e,0 7px 7px #163d4540}
 .menu-play.practice{background:#d1dfb8;border-color:#6e8a67;color:#3b5d4b;box-shadow:inset 0 2px 0 #e4edce,0 5px 0 #4d705b,0 7px 7px #163d4540}
 .menu-play:hover{filter:brightness(1.07)}.menu-play:active{box-shadow:inset 0 2px 5px #5c623e33,0 2px 0 #5c623e}
 .menu-play>svg{width:18px;height:18px;opacity:.5}.menu-action-icon{height:35px;width:35px;border:1px solid #56664b35;border-radius:10px;display:grid;place-items:center;background:#ffffff24}.menu-action-icon svg{width:23px;height:23px}
-.title-crew{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:23px;font-size:10px;color:#d5e0c8}.title-crew svg{width:15px;height:15px}.title-crew i{width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.6}
-.title-footer{position:absolute;bottom:21px;left:30px;right:30px;display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#b1cbbd;letter-spacing:.03em}.title-footer span:last-child{display:flex;align-items:center;gap:7px}.title-footer svg{width:13px;height:13px}
-.title-screen .modal-backdrop{z-index:20;background:#173e4ba8}
+
+.title-screen .modal-backdrop{z-index:20;background:#0d3558a8}
 .title-screen .welcome-card{position:relative;width:min(580px,100%);padding:28px;max-height:calc(100dvh - 36px);background:#fbf2d9;border:2px solid #8c9b77;box-shadow:0 7px 0 #294b47,0 25px 60px #143e4b88;color:#375443}
 .title-screen .welcome-card .kicker{font-size:10px;letter-spacing:.14em;color:#95845c;margin:0 0 7px}.title-screen .welcome-card h2{margin:0 30px 23px 0;color:#375443}
 .title-screen .welcome-card label{display:flex;flex-direction:column;gap:7px;font-size:11px;color:#69775d;font-weight:700;margin-bottom:13px}
@@ -37,10 +25,34 @@
 .title-screen .welcome-card .primary.full{width:100%;display:flex;gap:10px;align-items:center;justify-content:center;padding:12px;font-size:14px;margin-top:8px}
 .title-screen .privacy-note{display:flex;gap:6px;align-items:center;justify-content:center;font-size:9px;color:#8c9277;margin-top:15px}.title-screen .privacy-note svg{width:12px;height:12px}
 .title-screen .welcome-card .form-error{color:#a04836;font-size:12px;margin:12px 0}
-@keyframes title-tide{50%{transform:translate(25px,10px)}}
-@keyframes island-ripple{0%{opacity:.15;scale:.96}55%{opacity:.5}100%{opacity:0;scale:1.07}}
-@media(min-width:1500px){.title-screen{padding-right:12vw}.title-island{left:0}}
-@media(max-width:800px){.title-screen{grid-template-columns:minmax(0,1fr) 300px;padding-inline:24px;gap:10px}.title-island{width:85vw;left:-22%}.title-actions{padding:14px}.menu-play{font-size:15px;min-height:58px;gap:8px;padding-inline:12px}}
-@media(max-width:600px){.title-screen{display:flex;align-items:center;justify-content:center;min-height:100dvh;padding:28px 22px 65px}.title-content{max-width:330px}.game-title{margin-bottom:175px}.game-title h1{font-size:58px}.title-ornament{display:none}.title-ribbon{margin-top:17px;font-size:8px}.title-island{width:400px;max-width:110vw;top:143px;left:50%;transform:translateX(-50%);opacity:.9}.title-actions{position:relative;background:#234d54b8;padding:15px}.title-crew{margin-top:18px}.title-footer{left:22px;right:22px;font-size:9px;bottom:18px}.title-compass{display:none}.title-screen .welcome-card{padding:23px 18px}.title-screen .create-grid{gap:0 10px}.title-screen .welcome-card h2{font-size:23px}.title-screen .welcome-card select{font-size:11px;padding-inline:7px}}
-@media(max-height:600px) and (min-width:601px){.title-screen{padding-top:20px;padding-bottom:45px}.game-title{margin-bottom:18px}.game-title h1{font-size:49px}.title-ornament{display:none}.title-ribbon{margin-top:14px}.title-actions{gap:12px;padding:14px}.menu-play{min-height:48px;font-size:14px;padding-block:5px}.title-crew{margin-top:15px}.title-footer{bottom:12px}}
-@media(prefers-reduced-motion:reduce){.title-sea,.island-ripple{animation:none}.menu-play{transition:none}}
+
+@media(max-width:800px){.title-actions{padding:14px}.menu-play{font-size:15px;min-height:58px;gap:8px;padding-inline:12px}}
+@media(max-width:600px){.title-actions{position:relative;background:#234d54b8;padding:15px}.title-screen .welcome-card{padding:23px 18px}.title-screen .create-grid{gap:0 10px}.title-screen .welcome-card h2{font-size:23px}.title-screen .welcome-card select{font-size:11px;padding-inline:7px}}
+@media(max-height:600px) and (min-width:601px){.title-actions{gap:12px;padding:14px}.menu-play{min-height:48px;font-size:14px;padding-block:5px}}
+@media(prefers-reduced-motion:reduce){.menu-play{transition:none}}
+
+/* Home page: a rendered sunny sea fills the screen, the name sits across the sky, and the menu stays on the right. */
+.title-screen{position:relative;isolation:isolate;min-height:100dvh;overflow:hidden;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) minmax(300px,390px);column-gap:4vw;padding:clamp(16px,3.6vh,40px) clamp(28px,6vw,100px) 64px;background:linear-gradient(#3daeea,#8fd6f8 22%,#cdeefc 32%,#5c9ed6 36%,#2387d8 65%,#1a6fc4);color:#fff;font-family:var(--game-font)}
+.title-world{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.title-world img,.title-world video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:8% 60%}
+.title-world video{opacity:0;transition:opacity .6s}.title-world video.playing{opacity:1}
+.title-content{display:contents}
+.game-title{grid-column:1/-1;margin:0;text-align:center}
+.game-title h1{margin:0;font:900 min(8.6vw,19vh,176px)/1 "Cooper Black","Arial Rounded MT Bold",Georgia,serif;letter-spacing:-.02em;white-space:nowrap;color:#ffd95e;-webkit-text-stroke:.16em #4a2a10;paint-order:stroke fill;text-shadow:0 .09em 0 #2b1808,0 .16em .3em #0a2c4a66}
+.game-title h1 i{color:#fff;font:900 .66em "Cooper Black",Georgia,serif}
+.title-actions{grid-area:2/2;align-self:center;margin-block:18px}
+.title-content>.menu-error{grid-area:3/2;margin:0;text-align:center}
+.title-footer{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:13px;text-shadow:0 1px 3px #0a2c4a}
+.title-footer a{color:inherit;text-decoration:underline;text-underline-offset:3px;padding-block:8px}
+@media(min-width:1500px){.title-screen{padding-right:12vw}.game-title{margin-right:-6vw}}
+@media(max-width:800px){.title-screen{grid-template-columns:minmax(0,1fr) 300px;padding-inline:24px;column-gap:10px}}
+@media(orientation:landscape) and (max-height:540px){.title-screen{grid-template-columns:minmax(0,1fr) minmax(260px,330px);padding:8px 30px 14px}.game-title h1{font-size:min(8.6vw,17vh)}.title-actions{margin-block:8px 0}.title-footer{bottom:6px;left:30px;right:auto}}
+/* Phones and other tall windows: name, island, then the menu. Matches TALL in home-scene.tsx. */
+@media(max-width:600px),(max-aspect-ratio:1/1){
+ .title-screen{min-height:var(--app-height,100dvh);display:flex;flex-direction:column;align-items:center;padding:clamp(18px,3.4vh,40px) 18px max(20px,env(safe-area-inset-bottom))}
+ .title-world img,.title-world video{object-position:50% 20%}
+ .game-title{margin-bottom:max(150px,24vh)}.game-title h1{font-size:min(17.5vw,12vh,150px);line-height:.9;white-space:normal}.game-title h1 span{display:block}
+ .title-actions{width:100%;max-width:390px;margin:auto 0 0}
+ .title-content>.menu-error{margin-top:18px;max-width:390px}
+ .title-footer{position:relative;inset:auto;margin-top:22px;min-height:32px}
+}

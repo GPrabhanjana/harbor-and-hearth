@@ -182,7 +182,7 @@ function applyActionCore(state: GameState, actor: string, type: string, data: Re
   const p = player(state, actor); p.lastSeen = Date.now(); p.connected = true;
   if (type === "chat") { const text = String(data.text || "").trim().slice(0, 220); if (text) state.log.push(log(text, actor, "chat")); return; }
   if (type === "leave") { leaveRoom(state, actor); return; }
-  if (type === "updateSettings") { if (state.status !== "lobby" || state.ownerId !== actor) throw new Error("Only the owner can change lobby settings"); const settings=validateSettings({ ...state.settings, ...data }); state.settings = settings; return; }
+  if (type === "updateSettings") { if (state.status !== "lobby" || state.ownerId !== actor) throw new Error("Only the owner can change lobby settings"); const settings=validateSettings({ ...state.settings, ...(state.settings.variant === "swift" && data.variant && data.variant !== "swift" ? { targetPoints: 10 } : {}), ...data }); state.settings = settings; return; }
   if (type === "removePlayer") { removePlayer(state, actor, String(data.player)); return; }
   if (type === "start") { startGame(state, actor); return; }
   if (state.status !== "playing") throw new Error("The game is not active");
