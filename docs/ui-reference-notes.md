@@ -30,6 +30,21 @@ Cards always travel from where they came from to where they go: tile to player, 
 - The loading screen reuses the game's own tiles and boat, and offers help only after four seconds. (https://www.gamedeveloper.com/design/the-importance-of-a-loading-screen, https://gamedeveloper.com/design/game-design-rules-loading-screens)
 - One bank trade can exchange several sets, of any mix of resources, for that many cards.
 
+## Sound
+
+- Real recordings only: nothing is generated, and there is no music and no voice. `art/sounds.py` trims, softens and levels them; sources and licences are in `public/sounds/CREDITS.txt`. Tabletop Simulator does the same, recording real dice, cards and wood handled gently. (https://www.asoundeffect.com/game-audio-capturing-sounds-for-board-games-and-a-brand-new-sfx-library)
+- Sounds take turns and never overlap. `cuesBetween` picks the most important thing that happened: win, award, dice, your turn, raider, piece, offer. `RANK` settles anything that still meets, and every event comes before a click. Voice limits with priorities are the usual way to stop games sounding cluttered. (https://mcvuk.com/?p=121596)
+- Every move of your own cards is heard: a slide when they arrive, a softer set-down when they are paid, discarded, stolen or played. They wait for the event that causes them, so a harvest follows the dice, and a payment comes before the piece. Card sound packs separate drawing, placing and discarding in the same way. (https://www.fab.com/listings/8b154105-d644-43f8-9f49-841e24561357) Other players' cards stay silent, except a progress card being played, which flies to the middle of the board.
+- Every click gives a soft fingertip tap, except controls marked `data-own-sound`, which set off a sound of their own. A mouse is answered on the press, a finger on the tap, so scrolling stays silent.
+- Dice sound as the roll starts and cards as they leave. Pieces and the raider sound as they are set down, a quarter of a second later (`PLACE_MS`).
+- The home page has a calm sea and a distant gull every 25 to 60 seconds. Most browsers hold all sound until the first click or key press. (https://developer.chrome.com/blog/web-audio-autoplay)
+- Board Game Arena's "your turn" sound was loud enough that people muted everything, so it added a volume slider and a shorter, softer sound. Here a speaker button is on the home page, and a speaker and slider are in the game menu. (https://en.boardgamearena.com/news?id=399, https://colonist.featureupvote.com/suggestions/110141/volume-slider)
+- Sound is never the only sign of anything. (https://learn.microsoft.com/en-gb/gaming/accessibility/xbox-accessibility-guidelines/103)
+
+## Award notices
+
+- Longest road and largest army show a small card in the top right corner for 4.5 seconds, saying who has it, why, and who lost it. Colonist first used a large animation in the middle, then moved it to the top right, made it 60% smaller and halved its time after players complained. (https://colonist.featureupvote.com/suggestions/103650/remove-longest-road-army-notification)
+
 ## Home page
 
 - A sunny low-poly sea fills the screen: a boat close by on the left, sailing toward a hex island further out, under an open horizon. The camera sits just above the water behind the boat. The boat is only as long as a house and the island climbs in terraces above the horizon, which is what makes it read as a real island far away. The boat and island stay in place; the water between them runs past like a treadmill, carrying its facets, foam, wake and channel buoys, while clouds spread overhead and the camera sways a little. It reads as sailing on without ever arriving, and the loop has no jump. (https://babel.speldesign.uu.se/?p=2004524, https://pmc.ncbi.nlm.nih.gov/articles/PMC4411986) The name runs across the sky; the menu stays on the right. On tall screens the order is name, island, menu.

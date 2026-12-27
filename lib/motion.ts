@@ -1,7 +1,7 @@
 import { RESOURCES, type Inventory, type PublicState, type Resource } from "./game.ts";
 
 /** A place on the table that something can leave from or arrive at. */
-export type Place = { at: "tile"; id: string } | { at: "player"; id: string } | { at: "bank" } | { at: "deck" };
+export type Place = { at: "tile"; id: string } | { at: "player"; id: string } | { at: "bank" } | { at: "deck" } | { at: "table" };
 export type Card = Resource | "progress" | "hidden";
 export type Flight = { card: Card; count: number; from: Place; to: Place };
 export type Moves = { rolled: boolean; tiles: string[]; flights: Flight[]; fresh: string[] };
@@ -11,12 +11,23 @@ export const DICE_MS = 650;
 export const HARVEST_MS = 300;
 export const FLIGHT_MIN_MS = 320;
 export const FLIGHT_MAX_MS = 560;
+/** Pieces and the raider answer a click, so they arrive quickly. Matches table.css. */
+export const PLACE_MS = 240;
+/** Cards wait for what earns them: a first town to stand, or the raider to settle before it steals. */
+export const TOWN_MS = 500, STEAL_MS = 960;
 export const FLIGHT_STAGGER_MS = 70;
 export const MAX_CARDS_PER_FLIGHT = 4;
 
 /** Longer trips take a little longer, inside a range that never feels slow. */
 export const flightDuration = (distance: number) =>
   Math.round(Math.min(FLIGHT_MAX_MS, FLIGHT_MIN_MS + Math.max(0, distance) * 0.28));
+
+/** When the cards of one update start to move. */
+export function cardsLeaveAt(prev: PublicState, next: PublicState, moves: Moves) {
+  if (moves.rolled) return DICE_MS + HARVEST_MS;
+  if (prev.robberTile && prev.robberTile !== next.robberTile) return STEAL_MS;
+  return prev.stage === "setup" && moves.fresh.length ? TOWN_MS : 0;
+}
 
 const none = (): Inventory => ({ lumber: 0, brick: 0, grain: 0, wool: 0, ore: 0 });
 const total = (cards: Inventory) => RESOURCES.reduce((n, r) => n + cards[r], 0);
@@ -107,6 +118,9 @@ export function movesBetween(prev: PublicState, next: PublicState): Moves {
     const buyer = next.players.find(p => p.devCardCount > (prev.players.find(old => old.id === p.id)?.devCardCount ?? 0));
     if (buyer) moves.flights.push({ card: "progress", count: 1, from: { at: "deck" }, to: player(buyer.id) });
   }
+  // A played progress card is laid down in the middle, where everyone sees it.
+  const played = next.players.find(p => p.devCardCount < (prev.players.find(old => old.id === p.id)?.devCardCount ?? 0));
+  if (played) moves.flights.push({ card: "progress", count: 1, from: player(played.id), to: { at: "table" } });
   return moves;
 }
 

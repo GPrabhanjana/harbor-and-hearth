@@ -44,7 +44,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hot-number text,.hot-number .pips{fill:#d2210f}.number-token .pips,.hot-number .pips{font-size:8px;letter-spacing:0}
 .producing .hex{stroke:#fff;filter:brightness(1.18)}.producing circle{fill:#ffe26b}.producing .number-token,.producing .hot-number{transform-box:fill-box;transform-origin:center;animation:token-hit .3s ease-out}
 @keyframes token-hit{0%{transform:scale(1)}45%{transform:scale(1.3)}100%{transform:scale(1)}}
-.raider,.ghost-raider{fill:#2b2b33;stroke:#fff3d0;stroke-width:1.8;pointer-events:none}.raider{transition:transform .5s cubic-bezier(.3,0,.1,1),opacity .16s}.raider circle,.ghost-raider circle{fill:#ffd95e;stroke:none}.raider .raider-shadow,.ghost-raider .raider-shadow{fill:#00000045;stroke:none}
+.raider,.ghost-raider{fill:#2b2b33;stroke:#fff3d0;stroke-width:1.8;pointer-events:none}.raider{transition:transform .28s cubic-bezier(.3,0,.1,1),opacity .16s}.raider circle,.ghost-raider circle{fill:#ffd95e;stroke:none}.raider .raider-shadow,.ghost-raider .raider-shadow{fill:#00000045;stroke:none}
 /* Choosing a tile: the raider is picked up, and hangs over whichever tile is pointed at. */
 .raider-body{transition:translate .16s ease-out}.lifted .raider-body,.ghost-raider .raider-body{animation:raider-hover 1.5s ease-in-out infinite alternate}
 @keyframes raider-hover{from{transform:translateY(-3px)}to{transform:translateY(-8px)}}
@@ -64,7 +64,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .upgrade-arrow{fill:var(--gold);stroke:#2b1808;stroke-width:4;stroke-linejoin:round;paint-order:stroke;pointer-events:none;animation:cue-nudge .5s ease-in-out 6 alternate}
 .building-piece{pointer-events:none;transform:scale(1.25);filter:drop-shadow(0 2px 1px #00000060)}.building-piece>*{stroke-width:1.8}:is(.building-piece,.piece-icon) .piece-door{fill:#fff5d7;stroke-width:1}
 /* A new piece waits for the one flying from the button, then lands. */
-.fresh .building-piece,.fresh .road-piece,.fresh .road-shadow,.fresh .road-sheen{animation:piece-land .22s ease-out .4s backwards}
+.fresh .building-piece,.fresh .road-piece,.fresh .road-shadow,.fresh .road-sheen{animation:piece-land .2s ease-out .2s backwards}
 .fresh .building-piece{animation-name:building-land}
 @keyframes piece-land{from{opacity:0}}@keyframes building-land{from{opacity:0;transform:scale(1.8)}}
 .roads,.buildings{pointer-events:none}
@@ -199,6 +199,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 /* Offers sit over the sea, beside the players they come from. */
 .table-offers{position:absolute;right:12px;top:12px;z-index:7;display:grid;gap:8px;width:220px;max-height:calc(100% - 130px);overflow:hidden auto;padding-bottom:5px}
 .table-offer{padding:8px 10px;border:2px solid var(--edge);border-left:9px solid var(--player);border-radius:13px;background:var(--parchment);box-shadow:0 4px 0 #17426b80;animation:offer-in .26s ease-out}
+.award-news{display:contents}.award-card{display:flex;align-items:center;gap:10px}.award-card div{display:grid;gap:1px;min-width:0}.award-card b{font-size:15px;overflow-wrap:anywhere}.award-card i{color:#8a4b00;font-style:normal;white-space:nowrap}.award-card small{font-size:12px;color:var(--ink-soft)}
+.award-mark{flex:none;width:34px;height:34px;display:grid;place-items:center;border:2px solid var(--edge);border-radius:50%;background:#ffd34d;color:var(--ink)}.award-mark svg{width:19px;height:19px}
 @keyframes offer-in{from{transform:translateX(110%)}}
 .table-offer header{display:flex;align-items:center;gap:7px;font-size:14px}.table-offer header b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.table-offer header .avatar{width:26px;height:26px;font-size:12px;border-width:2px}.table-offer header .round-control{width:30px;height:30px;padding:4px}
 .offer-line{display:grid;grid-template-columns:18px 58px 1fr;align-items:center;gap:4px;margin-top:6px}.offer-line>svg,.trade-way>svg{width:18px;height:18px;stroke-width:4}.offer-line small{font-size:12px;font-weight:700}
@@ -237,6 +239,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 /* Menus, notices, panels */
 .table-menu{width:240px;padding:8px;border:3px solid var(--edge);border-radius:14px;background:var(--parchment);color:var(--ink);box-shadow:0 5px 0 var(--wood-deep),0 12px 30px #0006;z-index:50}
 .table-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:8px 10px;border:0;border-radius:9px;background:none;color:var(--ink);font-weight:700;text-align:left}.table-menu button:hover{background:var(--parchment-2)}.table-menu svg{width:18px;height:18px}
+.sound-control{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px;padding-right:10px}.sound-control button{min-width:44px;padding-inline:10px}.sound-control button[aria-pressed=false]{color:var(--ink-soft)}
+.sound-control input{width:100%;min-width:0;height:32px;margin:0;accent-color:var(--gold-dark);cursor:pointer}
 .table-menu label{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center;padding:6px 8px;font-size:12px;font-weight:700}.table-menu select{min-width:0;width:100%;padding:7px;border:2px solid #c9a970;border-radius:8px;background:#fffaf0;color:var(--ink)}
 .table-toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:120;display:flex;align-items:center;gap:9px;max-width:min(92vw,460px);padding:10px 12px;border:2px solid var(--yes-dark);border-radius:12px;background:#eafbd8;color:#1f5215;font-size:14px;font-weight:700;box-shadow:0 4px 0 var(--yes-dark)}
 .table-toast svg{width:18px;height:18px;flex:none}.table-toast button{display:flex;border:0;background:none;color:inherit;padding:4px}

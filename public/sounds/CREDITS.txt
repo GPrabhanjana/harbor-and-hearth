@@ -1,0 +1,19 @@
+Every sound in the game is cut from a real recording. All are public domain (Creative Commons Zero, CC0).
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Cards, pieces placed, your turn, trade offer
+  "Casino Audio" by Kenney, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+Raider
+  "Boardgame piece wobbles", https://opengameart.org/content/boardgame-piece-wobbles
+Dice
+  "Two dice on wooden table" by Joseph Sardin, https://bigsoundbank.com/two-dice-on-wooden-table-s0581.html
+Longest road, largest army, win
+  "Bell #3" by Joseph Sardin, https://bigsoundbank.com/bell-3-s2115.html
+Clicks
+  "Impatient finger tapping #1" by Joseph Sardin, https://bigsoundbank.com/impatient-finger-tapping-1-s1427.html
+Sea
+  "Sea: Waves" by Denis Chardonnet, https://bigsoundbank.com/sea-waves-s0266.html
+Gulls
+  "Gulls on the Harbor" by Joseph Sardin, https://bigsoundbank.com/gulls-on-the-harbor-s2573.html
+
+They were trimmed, softened and levelled with art/sounds.py.

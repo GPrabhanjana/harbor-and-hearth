@@ -1,7 +1,9 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { RESOURCES, type Inventory, type PublicState, type Resource } from "@/lib/game";
-import { DICE_MS, FLIGHT_STAGGER_MS, HARVEST_MS, MAX_CARDS_PER_FLIGHT, arriving, flightDuration, movesBetween, type Card, type Place } from "@/lib/motion";
+import { DICE_MS, FLIGHT_STAGGER_MS, MAX_CARDS_PER_FLIGHT, PLACE_MS, arriving, cardsLeaveAt, flightDuration, movesBetween, type Card, type Place } from "@/lib/motion";
+import { cuesBetween } from "@/lib/sounds";
+import { playSound } from "./table-sound";
 
 const none = (): Inventory => ({ lumber: 0, brick: 0, grain: 0, wool: 0, ore: 0 });
 const EASE = "cubic-bezier(.3,0,.1,1)";
@@ -26,35 +28,40 @@ export function useTableMotion(game: PublicState, table: RefObject<HTMLElement |
   useLayoutEffect(() => {
     const prev = previous.current, root = table.current;
     previous.current = game;
-    const visible = (selector: string) => [...root?.querySelectorAll(selector) || []].find(node => node.getBoundingClientRect().width > 0);
+    // An upright road has no width of its own, so either side counts as being on screen.
+    const visible = (selector: string) => [...root?.querySelectorAll(selector) || []].find(node => { const { width, height } = node.getBoundingClientRect(); return width > 0 || height > 0; });
     const spots = handSpots.current;
     if (prev !== game && prev.me === game.me && root) {
       const moves = movesBetween(prev, game), quiet = document.hidden || matchMedia("(prefers-reduced-motion:reduce)").matches;
       if (moves.rolled) setRoll(n => n + 1);
       // Nothing that depends on the result appears until the dice have stopped.
       if (moves.rolled && !quiet) { setSettling(true); later(DICE_MS, () => setSettling(false)); }
-      const start = moves.rolled && !quiet ? DICE_MS + HARVEST_MS : 0;
+      // Sounds follow one another and never overlap. In a hidden tab only a call back to the table is heard.
+      const cues = cuesBetween(prev, game, moves), main = cues.find(cue => cue.sound !== "card" && cue.sound !== "spend") || cues[0];
+      if (!quiet) for (const cue of cues) { if (cue.at) later(cue.at, () => playSound(cue.sound)); else playSound(cue.sound); }
+      else if (main && (!document.hidden || ["turn", "offer", "win"].includes(main.sound))) playSound(main.sound);
+      const start = quiet ? 0 : cardsLeaveAt(prev, game, moves);
       if (moves.tiles.length) { later(quiet ? 0 : DICE_MS, () => setLit(moves.tiles)); later(start + 1400, () => setLit([])); }
       if (!quiet && layer.current) {
         const stage = layer.current;
         const find = (place: Place, card: Card): { element?: Element; point?: Point } => {
           const mine = place.at === "player" && place.id === game.me;
-          const element = visible(place.at === "tile" ? `[data-tile="${place.id}"]` : place.at === "deck" ? '[data-bank="progress"]' : place.at === "bank" ? `[data-bank="${card}"]` : mine ? `[data-hand="${card}"]` : `[data-player="${place.id}"]`)
+          const element = visible(place.at === "tile" ? `[data-tile="${place.id}"]` : place.at === "table" ? ".board-svg" : place.at === "deck" ? '[data-bank="progress"]' : place.at === "bank" ? `[data-bank="${card}"]` : mine ? `[data-hand="${card}"]` : `[data-player="${place.id}"]`)
             || (mine ? visible(".table-hand") : undefined);
           if (mine && !element?.matches("[data-hand]") && spots[card]) return { element, point: spots[card] };
           return { element, point: element && center(element.getBoundingClientRect()) };
         };
-        const travel = (template: string, from: Point, to: { element?: Element; point: Point }, delay: number, sizes: [number, number], land?: () => void, tint?: string) => {
+        const travel = (template: string, from: Point, to: { element?: Element; point: Point }, delay: number, sizes: [number, number], land?: () => void, tint?: string, time?: number) => {
           const node = stage.querySelector<HTMLElement>(`[data-flight="${template}"]`)?.cloneNode(true) as HTMLElement | undefined;
           if (!node) { land?.(); return; }
           node.removeAttribute("data-flight"); node.className += " flying"; if (tint) node.style.color = tint;
           stage.append(node);
-          const duration = flightDuration(Math.hypot(to.point.x - from.x, to.point.y - from.y));
+          const duration = time ?? flightDuration(Math.hypot(to.point.x - from.x, to.point.y - from.y));
           const at = (p: Point, scale: number) => ({ opacity: 1, transform: `translate(${p.x}px,${p.y}px) translate(-50%,-50%) scale(${scale})` });
           node.animate([at(from, sizes[0]), at(to.point, sizes[1])], { duration, delay, easing: EASE, fill: "forwards" });
           later(delay + duration, () => {
             node.remove(); land?.();
-            if (to.element instanceof HTMLElement) to.element.animate([{ scale: "1.1" }, { scale: "1" }], { duration: 160, easing: "ease-out" });
+            if (to.element instanceof HTMLElement && !to.element.matches(".board-svg")) to.element.animate([{ scale: "1.1" }, { scale: "1" }], { duration: 160, easing: "ease-out" });
           });
         };
 
@@ -62,7 +69,7 @@ export function useTableMotion(game: PublicState, table: RefObject<HTMLElement |
         for (const id of moves.fresh) {
           const building = game.buildings.find(b => b.vertex === id), owner = building?.owner || game.roads.find(r => r.edge === id)?.owner, kind = building?.kind || "road";
           const from = owner === game.me ? visible(`[data-build="${kind}"]`) : visible(`[data-player="${owner}"]`), spot = visible(`[data-spot="${id}"]`);
-          if (from && spot) travel(kind, center(from.getBoundingClientRect()), { point: center(spot.getBoundingClientRect()) }, 0, [1, .7], undefined, game.players.find(p => p.id === owner)?.color);
+          if (from && spot) travel(kind, center(from.getBoundingClientRect()), { point: center(spot.getBoundingClientRect()) }, 0, [1, .7], undefined, game.players.find(p => p.id === owner)?.color, PLACE_MS);
         }
 
         const mine = arriving(moves.flights, game.me), players: Record<string, number> = {};
@@ -85,7 +92,7 @@ export function useTableMotion(game: PublicState, table: RefObject<HTMLElement |
                 const id = flight.to.id, one = none(); if (toHand && flight.card !== "hidden") one[flight.card] = share;
                 setHeld(now => ({ mine: add(now.mine, one, -1), players: merge(now.players, { [id]: share }, -1) }));
               };
-              travel(flight.card, from.point!, { element: to.element, point: to.point! }, start + Math.min(order++ * FLIGHT_STAGGER_MS, 700), [fromHand ? 1 : .6, toHand ? 1 : .5], landed);
+              travel(flight.card, from.point!, { element: to.element, point: to.point! }, start + Math.min(order++ * FLIGHT_STAGGER_MS, 700), [fromHand ? 1 : .6, toHand || flight.to.at === "table" ? 1 : .5], landed);
             }
           }
         }
