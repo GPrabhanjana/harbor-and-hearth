@@ -5,7 +5,22 @@ export type Envelope = { type: string; data: unknown; requestId: string; expecte
 /** What a seat asks the host's browser: join, make a move, or (with neither) read the table. */
 export type RoomRequest = { token: string; join?: { name: string; watch?: boolean }; action?: Envelope };
 export type RoomReply = { status: number; body: unknown };
-export type SavedRoom = { state: GameState; revision: number; hostId: string; savedAt: number };
+export type SavedRoom = {
+  state: GameState; revision: number; hostId: string; savedAt: number;
+  /** Tells this game from another that happens to use the same code. */
+  gameId?: string;
+  /** How often the game has changed hosts. */
+  term?: number;
+  /** Proves to the matchmaking service that this is the same room, so a returning or new host gets its code. */
+  pass?: string;
+};
+
+/** Moves every time that something is measured from, for time that should not count or a clock that differs. */
+export function shiftTimes(state: GameState, ms: number) {
+  state.turnStartedAt += ms;
+  for (const seat of [...state.players, ...(state.spectators || [])]) { seat.lastSeen += ms; if (seat.pace) seat.pace.at += ms; }
+  for (const offer of state.offers) offer.createdAt += ms;
+}
 
 /** After a gap this long the host's tab was closed or asleep, so the time does not count against anyone. */
 const PAUSE_MS = 30_000;
@@ -20,18 +35,21 @@ export function randomCode() {
 }
 export const newToken = () => [...crypto.getRandomValues(new Uint8Array(32))].map(byte => byte.toString(16).padStart(2, "0")).join("");
 
+/** Everything a heartbeat can change apart from when somebody was last heard from. */
+const summary = (state: GameState) => JSON.stringify([state.positionSince, state.discardsSince, state.ownerId, state.log.at(-1)?.id, state.offers.length, state.turnStartedAt, state.players.map(p => p.connected)]);
+
 /** The room itself, running in the host's browser. Requests are handled one at a time and either apply fully or not at all. */
 export class RoomHost {
   room: SavedRoom;
-  /** Called after every change, to save the room and tell the other players. */
-  changed: (room: SavedRoom) => void = () => {};
+  /** Called after every change, to save the room and tell the other players. Quiet changes only note who is still here. */
+  changed: (room: SavedRoom, quiet: boolean) => void = () => {};
   awakeAt: number;
 
   constructor(room: SavedRoom) { this.room = room; this.awakeAt = room.savedAt; }
 
   static create(code: string, name: string, settings: object, token = newToken()) {
     const id = crypto.randomUUID(), state = createRoom(code, name, id, token, validateSettings(settings));
-    return new RoomHost({ state, revision: 0, hostId: id, savedAt: Date.now() });
+    return new RoomHost({ state, revision: 0, hostId: id, savedAt: Date.now(), gameId: crypto.randomUUID(), term: 0, pass: newToken() });
   }
 
   get code() { return this.room.state.code; }
@@ -54,16 +72,16 @@ export class RoomHost {
   private wake() {
     const now = Date.now(), gap = now - this.awakeAt, { state, hostId } = this.room;
     this.awakeAt = now;
-    if (gap > PAUSE_MS) { state.turnStartedAt += gap; for (const p of [...state.players, ...(state.spectators || [])]) p.lastSeen += gap; for (const offer of state.offers) offer.createdAt += gap; }
+    if (gap > PAUSE_MS) shiftTimes(state, gap);
     // This code running means the host is here, even when a background tab is slow to check in.
     const host = state.players.find(p => p.id === hostId);
     if (host?.connected) host.lastSeen = Math.max(host.lastSeen, now - 14_000);
   }
 
-  private commit(state: GameState) {
+  private commit(state: GameState, quiet = false) {
     state.updatedAt = Date.now(); state.log = state.log.slice(-200);
     this.room = { ...this.room, state, revision: this.room.revision + 1, savedAt: state.updatedAt };
-    this.changed(this.room);
+    this.changed(this.room, quiet);
   }
 
   private seat(state: GameState, token: string) {
@@ -74,7 +92,7 @@ export class RoomHost {
 
   private read(token: string) {
     const state = structuredClone(this.room.state), seat = this.seat(state, token);
-    if (trackChange(state, this.room.revision, () => heartbeat(state, seat.id))) this.commit(state);
+    if (trackChange(state, this.room.revision, () => heartbeat(state, seat.id))) this.commit(state, summary(state) === summary(this.room.state));
     return publicState(this.room.state, seat.id, this.room.revision);
   }
 

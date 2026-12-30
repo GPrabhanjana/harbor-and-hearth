@@ -33,13 +33,16 @@
  .table-top{grid-area:1/1;z-index:9;display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) 6px max(6px,env(safe-area-inset-left));background:var(--grain-image),var(--wood);border-bottom:3px solid var(--wood-deep)}
  .table-top .bank-row{margin-left:50px;height:44px;padding:4px;gap:4px;grid-template-columns:repeat(6,minmax(0,1fr))}.table-top .bank-label{display:none}
  .table-top .bank-card{height:36px;flex-direction:row;gap:2px;border-width:1.5px}.table-top .bank-card svg{width:15px;height:15px}.table-top .bank-card b{font-size:12px}
- .table-top .table-players{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-height:none;overflow:visible}
- .table-top .table-players[data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}.table-top .table-players:is([data-count="3"],[data-count="6"],[data-count="5"]){grid-template-columns:repeat(3,minmax(0,1fr))}
- .table-player,.table-player.me,.table-players[data-count] .table-player{min-height:46px;padding:3px 5px;gap:5px;border-radius:10px}.table-player.current{margin:0;outline-width:2px}
- .player-badge{width:32px;height:38px}.table-player .avatar{width:32px;height:32px;font-size:14px;border-width:2px}.player-points{font-size:12px;line-height:15px;min-width:24px;padding:0 4px}
- .table-players:is([data-count="4"],[data-count="7"],[data-count="8"]) .stat:nth-child(2){display:none}
- .player-info strong{font-size:12px;gap:3px}.player-info strong small{display:none}
- .player-stats{display:flex;gap:3px;margin-top:2px}.stat{height:18px;padding:0 3px;gap:1px;font-size:12px}.stat svg{width:12px;height:12px}.stat.award:not(.held){display:none}.player-discarding{font-size:10px;margin-top:2px;gap:2px}.player-discarding svg{display:none}
+ .table-top .table-players{grid-column:1/-1;gap:3px;margin:0;padding:0;overflow:visible}
+ .table-player{flex:none;min-height:0;height:29px;padding:0 5px 0 3px;gap:6px;border-radius:9px;border-width:1.5px}.table-player.current{outline-width:2px}
+ .player-badge{width:auto;height:auto;display:flex;align-items:center;gap:4px}.table-player .avatar{width:23px;height:23px;font-size:12px;border-width:1.5px}.table-player .avatar i{width:9px;height:9px;border-width:1.5px}
+ .player-points{position:static;transform:none;min-width:24px;padding:0 4px;font-size:13px;line-height:17px}
+ .player-info{display:flex;align-items:center;gap:6px}.player-info strong{flex:1;min-width:0;font-size:13px;gap:4px}.player-info strong small{font-size:9px;line-height:14px;padding:0 4px}
+ .player-stats{flex:none;margin:0;grid-template-columns:repeat(4,37px);gap:3px}.stat{height:20px;gap:2px;font-size:12px}.stat svg{width:12px;height:12px}.player-discarding{margin:0;font-size:12px}
+ /* Slimmer rows for a full table, so the board keeps most of the screen. */
+ .table-players:is([data-count="5"],[data-count="6"],[data-count="7"],[data-count="8"]){gap:2px}.table-players:is([data-count="5"],[data-count="6"],[data-count="7"],[data-count="8"]) .table-player{flex:none;height:23px;border-radius:7px}
+ .table-players:is([data-count="5"],[data-count="6"],[data-count="7"],[data-count="8"]) .avatar{width:18px;height:18px;font-size:10px}.table-players:is([data-count="5"],[data-count="6"],[data-count="7"],[data-count="8"]) .avatar i{width:7px;height:7px}
+ .table-players:is([data-count="5"],[data-count="6"],[data-count="7"],[data-count="8"]) .stat{height:17px}.table-players:is([data-count="5"],[data-count="6"],[data-count="7"],[data-count="8"]) .player-points{line-height:14px;font-size:12px}
  .table-tools{left:max(6px,env(safe-area-inset-left));top:max(6px,env(safe-area-inset-top))}.table-tools .table-help,.table-tools .invite-control{display:none}
  .preview-badge{display:none}
  .table-sea,.card-reveal{grid-area:2/1}.board-scroll{inset:6px 4px 10px}.board-svg{overflow:hidden}
@@ -65,15 +68,19 @@
 }
 /* A sideways phone: actions left, players right, hand below the board. The badge corner stays bare wood. */
 @media(orientation:landscape) and (max-height:540px) and (max-width:1100px){
- .table-shell{grid-template-columns:138px minmax(0,1fr) 150px;grid-template-rows:minmax(0,1fr) auto}
- .table-top{grid-column:3;grid-row:1/3;align-content:start;grid-template-columns:1fr;border-bottom:0;border-left:3px solid var(--wood-deep);padding:6px;overflow-y:auto}
- .table-top .bank-row{margin:0;grid-column:1;grid-row:2;grid-template-columns:repeat(3,1fr);height:auto}.table-top .bank-card{height:24px}.table-top .social-toggle{position:absolute;right:158px;top:6px}
- .table-top .table-players,.table-top .table-players[data-count]{grid-template-columns:1fr;grid-row:1;gap:4px}.table-player,.table-player.me,.table-players[data-count] .table-player{min-height:42px}
+ .table-shell{grid-template-columns:138px minmax(0,1fr) 172px;grid-template-rows:minmax(0,1fr) auto}
+ .table-top{grid-column:3;grid-row:1/3;align-content:start;grid-template-columns:1fr;grid-template-rows:max-content max-content;border-bottom:0;border-left:3px solid var(--wood-deep);padding:6px;overflow-y:auto}
+ .table-top .bank-row{margin:0;grid-column:1;grid-row:2;grid-template-columns:repeat(3,1fr);height:auto}.table-top .bank-card{height:24px}.table-top .social-toggle{position:absolute;right:180px;top:6px}
+ .table-top .table-players{grid-column:1;grid-row:1}
+ .table-player{height:40px;padding:0 4px;gap:5px}.player-badge{display:grid;justify-items:center;gap:0}.player-points{line-height:12px;font-size:11px;margin-top:-3px;z-index:1}
+ .table-players[data-count][data-count] .table-player{height:40px}.table-players[data-count][data-count] .avatar{width:23px;height:23px;font-size:12px}.table-players[data-count][data-count] .stat{height:18px}.table-players[data-count][data-count] .player-points{line-height:12px;font-size:11px}
+ .table-players[data-count]:is([data-count="7"],[data-count="8"]) .table-player{height:33px}.table-players[data-count]:is([data-count="7"],[data-count="8"]) .avatar{width:20px;height:20px;font-size:11px}.table-players[data-count]:is([data-count="7"],[data-count="8"]) .stat{height:15px}
+ .player-info{display:block}.player-info strong{font-size:11.500px;line-height:15px}.table-players:is([data-count="7"],[data-count="8"]) .player-info strong{line-height:13px}.player-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}.stat{height:18px;gap:1px;font-size:11px}.stat svg{width:11px;height:11px}
  .table-tools{left:max(144px,calc(env(safe-area-inset-left) + 144px))}.board-tools{top:58px;flex-direction:column}
  .table-sea,.card-reveal{grid-column:2;grid-row:1}.reveal-turn{width:92px}.reveal-turn .progress-face b{font-size:12px}.reveal-card{gap:5px}.table-offers{right:58px;top:52px;max-height:calc(100% - 58px)}
  .table-tray{display:contents}
  .turn-ribbon{grid-column:2;grid-row:1;align-self:start;justify-self:start;z-index:11;margin:6px 0 0 58px;max-width:195px;min-height:36px;border:2px solid #2b1808;border-left:9px solid var(--player);border-radius:9px;padding:2px 6px}.turn-ribbon small{font-size:11px}.turn-cue{display:none}
- .table-shell.is-watching{grid-template-columns:0 minmax(0,1fr) 150px}.is-watching .table-tools{left:max(6px,env(safe-area-inset-left))}.watch-bar{grid-column:2;grid-row:2;margin:6px}
+ .table-shell.is-watching{grid-template-columns:0 minmax(0,1fr) 172px}.is-watching .table-tools{left:max(6px,env(safe-area-inset-left))}.watch-bar{grid-column:2;grid-row:2;margin:6px}
  .action-bar{grid-column:1;grid-row:1/3;z-index:10;height:auto;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,minmax(0,1fr));gap:6px;padding:8px 6px 10px max(6px,env(safe-area-inset-left));background:var(--grain-image),var(--wood);border-right:3px solid var(--wood-deep)}
  .table-hand{grid-column:2;grid-row:2;z-index:10;height:74px;padding:0 54px 5px 8px;justify-content:flex-start;background:var(--grain-image),var(--wood);border-top:3px solid var(--wood-deep)}
  .hand-card{--h:58px;--w:46px}.hand-card .resource-glyph,.hand-card .resource-card>svg{width:25px;height:25px}.hand-card small{font-size:9px}.hand-card .progress-card .progress-art{width:28px;height:28px}
@@ -86,21 +93,19 @@
 
  .title-screen .modal-backdrop{padding:8px;top:var(--app-top,0px);height:var(--sheet-height);bottom:auto}
  .title-screen .welcome-card{max-height:100%;padding:20px 14px;overscroll-behavior:contain}
- .map-shape-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.map-shape-grid span{font-size:12px}.map-shape-grid svg{height:64px}
- .lobby-page>header{height:auto;min-height:62px;padding:8px 12px;gap:10px}.lobby-page .brand{font-size:17px;gap:7px}.lobby-page .logo-mark{width:32px;height:32px;flex:none}
- .lobby-wrap{padding:16px 12px;gap:20px}.lobby-select{grid-template-columns:75px minmax(0,1fr);gap:8px}.lobby-select select{min-width:0;width:100%;min-height:44px}
+ .settings-body .map-shape-grid span{font-size:11.500px}.settings-body .map-shape-grid svg{height:46px}
+ .lobby-select{gap:0 8px}.lobby-select select{min-height:44px}
  .lobby-page .seat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.lobby-page .seat{position:relative;padding:8px;gap:8px;min-height:64px;height:auto;min-width:0}
  .lobby-page .seat .avatar.large,.lobby-page .seat .empty-seat{width:34px;height:34px;min-width:34px;font-size:15px}
  .lobby-page .seat strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;display:block}
  .lobby-page .seat>svg{position:absolute;right:5px;top:5px;width:14px;height:14px}.lobby-page .seat-remove{width:36px;height:44px;margin-right:-4px}
- .settings-card{grid-row:auto;min-width:0}.seat-grid{min-width:0}.discard-dialog .mini-resource-card{min-width:44px}
+ .settings-card,.seat-grid{min-width:0}.discard-dialog .mini-resource-card{min-width:44px}
 }
 @media(orientation:landscape) and (max-height:540px){
 
  .title-actions{padding:12px;gap:10px}.menu-play{min-height:44px;font-size:15px}
  .title-screen .welcome-card{max-height:calc(var(--sheet-height) - 16px)}
 }
-@media(max-width:360px){.lobby-select{grid-template-columns:minmax(0,1fr);gap:6px;margin:14px 0}}
 
 /* Netlify's free plan pins a badge over the bottom-right corner. Keep every control clear of it while it is there. */
 :root:has(#nl-badge-frame) .table-side{padding-bottom:calc(var(--badge-space) + 4px)}

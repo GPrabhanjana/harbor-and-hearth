@@ -30,7 +30,7 @@ The hand opens a place for a card only as the card sets off, and the other cards
 - An arrow in the turn banner points up when the next move is on the board and down when it is on a button. Legal spots beat three times, then hold still. Pointing at one previews the piece there. (Highlighting before the click: https://boardgamearena.com/bug?id=11776)
 - Waves and boats idle slowly at small amplitude, in their own layer, and stop with reduced motion. If the eye is drawn to it, it is too much. (https://smashingmagazine.com/2025/10/ambient-animations-web-design-practical-applications-part2/)
 - The loading screen reuses the game's own tiles and boat, and offers help only after four seconds. (https://www.gamedeveloper.com/design/the-importance-of-a-loading-screen, https://gamedeveloper.com/design/game-design-rules-loading-screens)
-- A very small dolphin somersaults from one end of a wave to the other every 14 to 32 seconds, over open water only (`app/sea-life.tsx`). The waves always drift left to right, 6 pixels a second, and never turn back.
+- A very small dolphin arcs out of one end of a wave and dives in at the other every 14 to 32 seconds, over open water only (`app/sea-life.tsx`). The waves always drift left to right, 6 pixels a second, and never turn back.
 - Boats and harbor corners explain themselves on a click, not on hover.
 
 ## Trades
@@ -39,6 +39,21 @@ The hand opens a place for a card only as the card sets off, and the other cards
 - Every offer shows each player's answer. Several players can accept; the active player picks one, and only then do cards move. Answers can be changed until then. (Colonist shows accept, reject and waiting per player: https://blog.colonist.io/improving-the-colonist-trade-system)
 - Off your turn you can offer only to the active player. Everyone sees it, only they can answer, and their yes completes it.
 - Offers last 60 seconds (`OFFER_MS`). The length is a local choice.
+
+## Players, log and connection
+
+- Every player has a full row with all four counts (cards, progress cards, army, road), on every screen size and with up to 8 players. Rows get shorter before anything is hidden.
+- The log stays on the newest line until the reader scrolls up. Then it holds still and counts what is new on a button that leads back. Your own message always scrolls down. (https://mui.com/x/react-chat/behavior/scrolling/, https://www.npmjs.com/package/use-stick-to-bottom)
+- A quiet connection is not shown as a disconnect. After 3 seconds without an answer a second connection is tried beside the first, and unanswered requests are repeated (the host applies each once). Coming back to the page or the network tests the connection within 1.5 seconds. The banner appears after 12 seconds without an answer, or when the host cannot be found.
+- The screen stays on during a game, because a locked phone leaves it. (https://web.dev/blog/screen-wake-lock-supported-in-all-browsers)
+- When the host goes, the next player in joining order takes over from a copy of the game: at once after Leave, after 20 seconds otherwise, and only with more than half of the players. (Same approach: https://learn.microsoft.com/en-us/openspecs/windows_protocols/mc-dpl4cs/f9803903-0e9a-4f35-8786-357042abcb75, https://docs.unity3d.com/Packages/com.unity.netcode@1.5/manual/host-migration/host-migration-intro.html)
+- The copies are not locked, so a player could look up hidden cards in their browser. Accepted for now; locking them is possible later.
+- There is no relay (TURN) server. The addresses PeerJS lists by default no longer exist (checked 2026-12-30), so players whose networks refuse direct connections cannot join or return.
+
+## Lobby
+
+- The page never scrolls. Start, or the name of who is being waited for, stays at the bottom with one line saying what is missing. Settings that don't fit scroll inside their own box. (https://dx-playbook.toyota-europe.com/cds/modules/sticky-bottom-bar/; Colonist players reported a start button they couldn't reach: https://colonist.featureupvote.com/?tag=lobby)
+- Computers show settings in two columns, so they fit a 1280 by 720 screen. Phones show Players and Settings as two tabs.
 
 ## Discard limit
 
