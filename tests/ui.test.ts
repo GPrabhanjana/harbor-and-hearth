@@ -97,9 +97,18 @@ assert(bankDeals>40&&bankDeals<400,"Exercise both accepted and refused bank trad
     assert.throws(()=>applyAction(s,"a","bankTrade",bad));
 }
 
-{ // The lobby states the winning score, so it has to follow the pace both ways.
-  const s=createRoom("PACE42","A","a","ta",validateSettings({}));
-  for(const [variant,points] of [["swift",8],["classic",10],["swift",8],["generous",10]] as const){applyAction(s,"a","updateSettings",{variant});assert.equal(s.settings.targetPoints,points,variant);}
+{ // Points to win and the clock: sensible defaults, only offered values, and nobody but the owner sets them.
+  const s=createRoom("PACE42","A","a","ta",validateSettings({}));s.players.push(createPlayer("b","tb","B",1));
+  assert.deepEqual([s.settings.targetPoints,s.settings.turnTimer],[10,90]);
+  for(const [sent,kept] of [[6,6],[15,15],[12,12],[1,6],[40,15],["x",10]] as const){applyAction(s,"a","updateSettings",{targetPoints:sent});assert.equal(s.settings.targetPoints,kept);}
+  applyAction(s,"a","updateSettings",{targetPoints:8});
+  for(const [sent,kept] of [[60,60],[120,120],[180,180],[90,90],[0,90],[7,90]]){applyAction(s,"a","updateSettings",{turnTimer:sent});assert.equal(s.settings.turnTimer,kept);}
+  assert.equal(s.settings.targetPoints,8,"Changing the clock keeps the points");
+  assert.throws(()=>applyAction(s,"b","updateSettings",{targetPoints:6}),/owner/i);
+  Object.assign(s.settings,{variant:"generous",turnTimer:0}); // a lobby saved before these were removed
+  applyAction(s,"a","start",{});
+  assert.equal(s.settings.turnTimer,90,"Every game has a clock");assert(!("variant" in s.settings));
+  assert(s.players.every(p=>Object.values(p.resources).every(n=>n===0)),"Nobody starts with extra cards");
 }
 
 const source=readFileSync(resolve("app/game-client.tsx"),"utf8");
@@ -197,7 +206,7 @@ try{
   const alone=renderToStaticMarkup(createElement(ui.Lobby,{game:{...game,status:"lobby",ownerId:game.me,players:game.players.filter((p:{id:string})=>p.id===game.me)},act:async()=>true,leave:noop,setToast:noop}));
   assert(alone.includes("At least one more player has to join.")&&/<button class="primary full start-game" disabled/.test(alone));
   assert(/\.lobby-page\{position:fixed;[^}]*overflow:hidden/.test(css)&&/\.settings-body\{[^}]*overflow-y:auto/.test(css),"The lobby page itself never scrolls");
-  assert(lobby.includes("6s and 8s never touch")&&lobby.includes("First to 10 points wins"),"Layout and Pace explain themselves");
+  assert(lobby.includes("6s and 8s never touch")&&lobby.includes("Same as the board game.")&&lobby.includes("10 points · standard")&&!/Generous|No turn clock/.test(lobby),"Layout and points explain themselves");
   for(const [size,players,expected]of [["standard",4,""],["compact",1,""],["compact",8,"too small"],["grand",3,"too large"]] as const){
     const warning=renderToStaticMarkup(createElement(ui.MapRecommendation,{size,players}));
     if(expected)assert(warning.includes(expected));else assert.equal(warning,"");

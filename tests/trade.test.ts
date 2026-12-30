@@ -57,6 +57,6 @@ assert.deepEqual([owed(4,7),owed(4,8),owed(6,9),owed(6,10),owed(8,11),owed(8,12)
 assert.deepEqual([owed(4,10,{discardLimit:10}),owed(8,8,{discardLimit:7})],[undefined,4]);
 assert.deepEqual([undefined,0,"x",1,7.4,99].map(discardLimit=>validateSettings({discardLimit} as object).discardLimit),[0,0,0,5,7,20]);
 const lobby=createRoom("LIMIT1","P0","p0","t0",validateSettings({}));lobby.players.push(createPlayer("p1","t1","P1",1));
-applyAction(lobby,"p0","updateSettings",{discardLimit:12});applyAction(lobby,"p0","updateSettings",{variant:"swift"});assert.equal(discardLimit(lobby),12,"Other settings leave it alone");
+applyAction(lobby,"p0","updateSettings",{discardLimit:12});applyAction(lobby,"p0","updateSettings",{targetPoints:8});assert.equal(discardLimit(lobby),12,"Other settings leave it alone");
 applyAction(lobby,"p0","updateSettings",{discardLimit:0});assert.equal(discardLimit(lobby),7);refused(lobby,"p1","updateSettings",{discardLimit:20},/owner/i);
 console.log("Trades with several takers, changed answers, off-turn offers, expiry and discard limits passed");

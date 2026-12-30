@@ -22,7 +22,7 @@ roadGuard.buildings = [{ vertex: blockedVertex.id, owner: "p2", kind: "settlemen
 assert.ok(!legalRoadEdges(roadGuard, "p1").includes(blockedVertex.edges[1]), "opponent settlement blocks a road continuing through its vertex");
 assert.throws(() => applyAction(structuredClone(roadGuard), "p1", "buildRoad", { edge: blockedVertex.edges[1] }), /connect/i, "server rejects a road through an opponent settlement");
 
-let game = createRoom("TEST42", "Owner", "p1", "secret-1", validateSettings({ maxPlayers: 4, mapSize: "standard", variant: "classic" }));
+let game = createRoom("TEST42", "Owner", "p1", "secret-1", validateSettings({ maxPlayers: 4, mapSize: "standard" }));
 game.players.push(createPlayer("p2", "secret-2", "Guest", 1));
 assert.throws(() => startGame(structuredClone(game), "p2"), /owner/i, "guests cannot start games");
 startGame(game, "p1");
