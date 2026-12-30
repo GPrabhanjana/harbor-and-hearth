@@ -3,5 +3,7 @@
   "name": "harbor-and-hearth",
   "compatibility_date": "2026-12-27",
   "workers_dev": true,
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist" },
+  // Lets other branches, such as staging, get their own test address. It can stay empty.
+  "previews": {}
 }

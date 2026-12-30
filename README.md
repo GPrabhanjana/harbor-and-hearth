@@ -20,7 +20,7 @@ npm run typecheck
 ## How a change goes live
 
 1. Work goes to the `staging` branch: `git push github staging`.
-2. GitHub runs `.github/workflows/test.yml`: type check, every test suite and a build.
+2. GitHub runs `.github/workflows/test.yml`: type check, every test suite and a build. Cloudflare puts the branch on its own test address, linked from the pull request.
 3. A pull request from `staging` to `main` brings it live. It can be merged once the tests have passed.
 4. Cloudflare builds `main` and updates the site.
 
