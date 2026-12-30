@@ -16,7 +16,7 @@ assert(SOUNDS.every(sound=>sound==="press"||RANK[sound]>RANK.press),"Every event
 assert(RANK.win>RANK.award&&RANK.award>RANK.turn&&RANK.turn>RANK.piece&&RANK.piece>RANK.card);
 const credits=readFileSync("public/sounds/CREDITS.txt","utf8");for(const id of ["54-casino","piece-wobbles","s0581","s1427","s2115","s0266","s2573","CC0"])assert(credits.includes(id));
 
-const s=createRoom("SOUND1","Ann","a","ta",validateSettings({mapSize:"standard",targetPoints:15}));
+const s=createRoom("SOUND1","Ann","a","ta",validateSettings({mapSize:"standard",targetPoints:14}));
 s.players.push(createPlayer("b","tb","Ben",1),createPlayer("c","tc","Cy",2));startGame(s,"a");
 let revision=1;
 const views=()=>["a","b","c"].map(id=>publicState(s,id,revision));

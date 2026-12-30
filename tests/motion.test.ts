@@ -18,7 +18,7 @@ function agrees(prev:PublicState,next:PublicState,flights:Flight[],why:string){
 const seen:Record<string,number>={};
 let revision=1;
 for(let round=0;round<6;round++){
-  const s:GameState=createRoom("MOT"+round,"Ann","a","ta",validateSettings({mapSize:"standard",targetPoints:15}));
+  const s:GameState=createRoom("MOT"+round,"Ann","a","ta",validateSettings({mapSize:"standard",targetPoints:14}));
   s.players.push(createPlayer("b","tb","Ben",1),createPlayer("c","tc","Cy",2));startGame(s,"a");
   const act=(actor:string,type:string,data:any={})=>{
     const views=["a","b","c"].map(id=>publicState(s,id,revision));

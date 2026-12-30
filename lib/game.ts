@@ -6,7 +6,7 @@ export type MapSize = "compact" | "standard" | "expanded" | "large" | "vast" | "
 export type MapStyle = "classic" | "balanced" | "wild";
 export type MapShape = "classic" | "lagoon" | "crescent" | "twin" | "crossroads" | "frontier";
 /** Points needed to win. 10 is the board game; an island can fill up before anyone gets much past 15. */
-export const TARGET_POINTS = { min: 6, max: 15, standard: 10 };
+export const TARGET_POINTS = { min: 7, max: 14, standard: 10 };
 /** Seconds a turn may take. Every game has a clock, so one idle player can't hold up the rest. */
 export const TURN_TIMERS = [60, 90, 120, 180], DEFAULT_TURN_TIMER = 90;
 
@@ -73,7 +73,7 @@ function canPay(p: Player, cost: Partial<Inventory>) { return RESOURCES.every(r 
 function pay(state: GameState, p: Player, cost: Partial<Inventory>) { if (!canPay(p, cost)) throw new Error("You do not have the required resources"); for (const r of RESOURCES) { const n = cost[r] || 0; p.resources[r] -= n; state.bank[r] += n; } }
 
 /** More players means more rolls between your turns, so bigger tables may hold more. The owner can also set it. */
-export const DISCARD_LIMITS = { min: 5, max: 20 };
+export const DISCARD_LIMITS = { min: 7, max: 14 };
 export const automaticDiscardLimit = (players: number) => players <= 4 ? 7 : players <= 6 ? 9 : 11;
 export const discardLimit = (state: { settings: Settings; players: unknown[] }) => state.settings.discardLimit || automaticDiscardLimit(state.players.length);
 
