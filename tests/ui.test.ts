@@ -108,7 +108,7 @@ for(const filler of ["No account needed","Your friends. Your table.","A table fo
 }
 assert(source.includes('href="https://gprabhanjana.netlify.app"'));
 assert(source.includes("current === draft"),"Sending chat must not delete a newer draft");
-assert(source.includes("game.log.at(-1)?.id"),"A capped log still updates with new events");
+assert(readFileSync(resolve("app/table-log.tsx"),"utf8").includes("game.log.at(-1)?.id"),"A capped log still updates with new events");
 const css=["globals","table","card-feedback","title-screen","review-polish","lobby","mobile"].map(name=>readFileSync(resolve("app/"+name+".css"),"utf8")).join("\n");
 for(const loop of ["target-glow","dice-ready"])assert(!css.includes(loop),"Idle looping animation is back: "+loop);
 assert(readFileSync(resolve("app/table.css"),"utf8").includes("@media(prefers-reduced-motion:reduce)"));
@@ -191,6 +191,12 @@ try{
   const lobby=renderToStaticMarkup(createElement(ui.Lobby,{game:{...game,status:"lobby"},act:async()=>true,leave:noop,setToast:noop}));
   assert.equal((lobby.match(/class="seat (?:open|occupied)"/g)||[]).length,8);
   assert(lobby.includes("Island size")&&!lobby.includes("<span>Players</span>")&&!lobby.includes("Use Island"));
+  // Start (or who is being waited for) sits outside everything that scrolls, and says why it can't be used yet.
+  const startBar=lobby.slice(lobby.indexOf('class="lobby-start"'));
+  assert(lobby.indexOf("</aside>")<lobby.indexOf('class="lobby-start"')&&/Start game|Waiting for \S+ to start/.test(startBar));
+  const alone=renderToStaticMarkup(createElement(ui.Lobby,{game:{...game,status:"lobby",ownerId:game.me,players:game.players.filter((p:{id:string})=>p.id===game.me)},act:async()=>true,leave:noop,setToast:noop}));
+  assert(alone.includes("At least one more player has to join.")&&/<button class="primary full start-game" disabled/.test(alone));
+  assert(/\.lobby-page\{position:fixed;[^}]*overflow:hidden/.test(css)&&/\.settings-body\{[^}]*overflow-y:auto/.test(css),"The lobby page itself never scrolls");
   assert(lobby.includes("6s and 8s never touch")&&lobby.includes("First to 10 points wins"),"Layout and Pace explain themselves");
   for(const [size,players,expected]of [["standard",4,""],["compact",1,""],["compact",8,"too small"],["grand",3,"too large"]] as const){
     const warning=renderToStaticMarkup(createElement(ui.MapRecommendation,{size,players}));

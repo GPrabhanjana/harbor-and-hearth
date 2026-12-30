@@ -20,3 +20,16 @@ export function useAppViewport(){
     return()=>{cancelAnimationFrame(frame);window.removeEventListener("resize",update);visualViewport?.removeEventListener("resize",update);visualViewport?.removeEventListener("scroll",update);};
   },[]);
 }
+/** A phone that locks its screen drops out of the game, so keep the screen on while playing. Browsers release this whenever the page is hidden. */
+export function useWakeLock(active:boolean){
+  useEffect(()=>{
+    if(!active||!("wakeLock" in navigator))return;
+    let lock:WakeLockSentinel|null=null,done=false;
+    const hold=async()=>{
+      if(document.hidden||(lock&&!lock.released))return;
+      try{const next=await navigator.wakeLock.request("screen");if(done)void next.release();else lock=next;}catch{/* Refused, for example to save battery. */}
+    };
+    void hold();document.addEventListener("visibilitychange",hold);
+    return()=>{done=true;document.removeEventListener("visibilitychange",hold);void lock?.release();};
+  },[active]);
+}

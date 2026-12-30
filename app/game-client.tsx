@@ -4,8 +4,8 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { MAP_SIZES, MAP_SHAPES, MAP_SIZE_KEYS, MAP_SHAPE_KEYS, recommendMap, type MapSize, type MapShape } from "@/lib/game";
 import { RoomClient, type Connection } from "@/lib/room-client";
 import { STARTED } from "@/lib/room-host";
-import { createRoom, forgetRoom, joinRoom, newToken, openLink, savedRoom, type Entry, type RoomLink } from "@/lib/room-link";
-import {useCompactLayout,useAppViewport} from "./use-mobile";
+import { createRoom, forgetRoom, joinRoom, newToken, savedRoom, SeatLink, type Entry } from "@/lib/room-seat";
+import {useCompactLayout,useAppViewport,useWakeLock} from "./use-mobile";
 import {useBoardCamera} from "./use-board-camera";
 import {segmentDistance} from "@/lib/board-camera";
 import { changeTradeQuantity, tradeDraftState, bankDeal, CARD_STAGGER_MS } from "@/lib/ui-state";
@@ -15,6 +15,7 @@ import { useTableMotion, without, type Held } from "./table-motion";
 import { useSeaside, useSoundLevel, useSounds } from "./table-sound";
 import { CardReveal, PROGRESS_CARDS, ProgressArt, ProgressFace } from "./progress-cards";
 import { HomeScene } from "./home-scene";
+import { TableLog } from "./table-log";
 import { SeaWaves } from "./sea-life";
 import { Dialog as AccessibleDialog, Popover as AccessiblePopover } from "radix-ui";
 import { Anchor, ArrowDown, ArrowLeftRight as Trade, ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, ChevronsRight, Copy, Crown, DoorOpen, Eye, Flag, Hammer, Hand, Hourglass, Landmark, Layers, Maximize, Menu, MessageCircle, Minus, Pencil, Plus, RotateCcw, Route, Send, Shield, Sparkles, Swords, Timer, Users, Volume2, VolumeX, X } from "lucide-react";
@@ -34,8 +35,9 @@ export default function GameClient() {
   useAppViewport();
   const [session,setSession]=useState<Session|null>(null),[game,setGame]=useState<PublicState|null>(null),[screen,setScreen]=useState<"home"|"join">("home");
   const [name,setName]=useState(""),[joinCode,setJoinCode]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[toast,setToast]=useState(""),[watchCode,setWatchCode]=useState("");
+  const [hostNews,setHostNews]=useState(false);
   const [connection,setConnection]=useState<Connection>("connecting"),[detail,setDetail]=useState(""),[reachable,setReachable]=useState(true),[saved,setSaved]=useState<Session|null>(null);
-  const client=useRef<RoomClient|null>(null),linkRef=useRef<RoomLink|null>(null),gameRef=useRef<PublicState|null>(null),entryLock=useRef(false),entryKeys=useRef<Record<string,string>>({});
+  const client=useRef<RoomClient|null>(null),linkRef=useRef<SeatLink|null>(null),gameRef=useRef<PublicState|null>(null),entryLock=useRef(false),entryKeys=useRef<Record<string,string>>({});
   useEffect(()=>{
     try{
       const last=localStorage.getItem("harbor-last-session");if(last)setSaved(JSON.parse(last));
@@ -79,39 +81,43 @@ export default function GameClient() {
   useEffect(()=>{
     if(!session)return;
     // A room just created or joined already has its link; a saved one is reopened, here or from the host.
-    const link=linkRef.current?.code===session.code?linkRef.current:openLink(session.code);linkRef.current=link;
+    const link=linkRef.current?.code===session.code?linkRef.current:new SeatLink(session.code);linkRef.current=link;
     const transport=new RoomClient(session,gameRef.current?.code===session.code?gameRef.current:null,{
       state:state=>{if(![...state.players,...(state.spectators||[])].some(p=>p.id===state.me))return;gameRef.current=state;setGame(state);},
       connection:(value,reason)=>{setConnection(value);setDetail(reason);},busy:setBusy,error:setError,
       recovered:type=>{if(type==="leave"){if(gameRef.current?.status==="lobby")forgetSeat(session.code);returnHome();}},
       ended:message=>{forgetSeat(session.code);returnHome();setError(message);}
     },request=>link.send(request));
-    link.events={changed:revision=>transport.notify(revision),closed:()=>transport.observer.ended?.("The host closed this room."),reachable:setReachable};
+    link.events={changed:revision=>transport.notify(revision),closed:()=>transport.observer.ended?.("The host closed this room."),reachable:setReachable,moved:mine=>{setHostNews(mine);setReachable(true);void transport.synchronize();}};
     client.current=transport;setConnection("connecting");setDetail("");setReachable(true);
     let cancelled=false,timer:ReturnType<typeof setTimeout>;
     const poll=async()=>{await transport.synchronize();if(!cancelled)timer=setTimeout(poll,transport.connection==="connected"&&!link.hosting?5000:2200);};
     void poll();
-    const wake=()=>{if(!document.hidden)void transport.synchronize();};
-    window.addEventListener("online",wake);document.addEventListener("visibilitychange",wake);
-    return()=>{cancelled=true;clearTimeout(timer);transport.stop();link.close();if(linkRef.current===link)linkRef.current=null;if(client.current===transport)client.current=null;window.removeEventListener("online",wake);document.removeEventListener("visibilitychange",wake);};
+    // Back from a locked screen, another app or a Wi-Fi drop: find out at once whether the connection survived.
+    const wake=()=>{if(document.hidden)return;link.check();void transport.synchronize();},moved=()=>{link.check(true);void transport.synchronize();};
+    window.addEventListener("online",moved);document.addEventListener("visibilitychange",wake);
+    return()=>{cancelled=true;clearTimeout(timer);transport.stop();link.close();if(linkRef.current===link)linkRef.current=null;if(client.current===transport)client.current=null;window.removeEventListener("online",moved);document.removeEventListener("visibilitychange",wake);};
   },[session]);
-  // Closing the host's tab stops the game for everyone, so ask first.
-  const others=!!game&&game.status!=="finished"&&game.players.some(p=>p.id!==game.me&&p.connected);
+  useEffect(()=>{if(!hostNews)return;const timer=setTimeout(()=>setHostNews(false),8000);return()=>clearTimeout(timer);},[hostNews]);
+  // Two players can't replace a host who just vanishes, so ask before closing the page. With more, the others carry on.
+  const others=!!game&&game.status!=="finished"&&game.players.filter(p=>p.id!==game.me&&p.connected).length===1;
   useEffect(()=>{
     if(!session||!others||!linkRef.current?.hosting)return;
     const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();};
     window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);
   },[session,others]);
+  useWakeLock(!!session&&!!game&&game.status!=="finished");
   const act=useCallback(async(type:string,data:any={})=>await client.current?.action(type,data)||false,[]);
   const returnHome=()=>{
     client.current?.stop();client.current=null;gameRef.current=null;
-    history.replaceState({},"",location.pathname);setSession(null);setGame(null);setBusy(false);setError("");setScreen("home");
+    history.replaceState({},"",location.pathname);setSession(null);setGame(null);setHostNews(false);setBusy(false);setError("");setScreen("home");
   };
   const leave=async()=>{
     if(!session)return;
     if(linkRef.current?.hosting){
-      // The host's seat is the room: leaving the lobby ends it, leaving a game pauses it until they resume.
-      if(game?.status==="lobby"){linkRef.current.close(true);forgetSeat(session.code);}
+      // Someone else takes over. With nobody there, leaving the lobby ends the room and leaving a game pauses it.
+      const handed=linkRef.current.handOver();
+      if(game?.status==="lobby"){if(!handed)linkRef.current.close(true);forgetSeat(session.code);}
       returnHome();return;
     }
     if(!await act("leave"))return;
@@ -120,7 +126,7 @@ export default function GameClient() {
   };
   const resume=()=>{if(saved){setError("");history.replaceState({},"","?room="+saved.code);setSession(saved);}};
 
-  const connectionNotice=session&&connection!=="connected"?<div className="connection-banner" role="status"><span className="connection-dot"/>{connection==="connecting"?"Connecting…":(detail||"Reconnecting")+" · your seat is saved"}<button onClick={()=>void client.current?.synchronize()}>Retry</button><button onClick={returnHome}>Home</button></div>:session&&!reachable?<div className="connection-banner" role="status"><span className="connection-dot"/>New players can't join right now. Reconnecting…</div>:null;
+  const connectionNotice=session&&connection!=="connected"?<div className="connection-banner" role="status"><span className="connection-dot"/>{connection==="connecting"?"Connecting…":(detail||"Reconnecting")+" · your seat is saved"}<button onClick={()=>void client.current?.synchronize()}>Retry</button><button onClick={returnHome}>Home</button></div>:session&&hostNews?<div className="connection-banner" role="status"><Anchor size={18}/>You're hosting now. Keep this page open.<button onClick={()=>setHostNews(false)}>OK</button></div>:session&&!reachable?<div className="connection-banner" role="status"><span className="connection-dot"/>New players can't join right now. Reconnecting…</div>:null;
   if(session&&!game)return <LoadingScreen code={session.code} hosting={savedRoom(session.code)!=null} problem={error||(connection==="connecting"?"":detail||"Still looking for the table")} retry={()=>void client.current?.synchronize()} home={returnHome}/>;
   if(!game||!session)return <Landing screen={screen} setScreen={setScreen} name={name} setName={setName} joinCode={joinCode} setJoinCode={setJoinCode} createRoom={()=>enter(false)} joinRoom={()=>enter(true)} busy={busy} error={error} saved={saved} resume={resume} watch={!!watchCode&&watchCode===joinCode}/>;
   const disabled=busy||connection!=="connected";
@@ -215,7 +221,6 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
   const [chatText, setChatText] = useState(""), [notice, setNotice] = useState<{text:string;hint?:boolean}|null>(null);
   const [offerGive, setOfferGive] = useState<Inventory>(empty), [offerReceive, setOfferReceive] = useState<Inventory>(empty);
   const [counterId, setCounterId] = useState<string | null>(null);
-  const logs = useRef<HTMLDivElement>(null), followLog = useRef(true);
   const [discardReceipt, setDiscardReceipt] = useState<Inventory | null>(null);
   const discardLock = useRef(false);
   const owed = game.pendingDiscards?.[game.me] || 0;
@@ -235,7 +240,6 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
   useEffect(() => { clearMode(); setPanel(null); setCounterId(null); }, [game.turnIndex, game.mustMoveRobber, game.settings.mapShape, game.settings.mapSize]);
   useEffect(()=>{setRobberChoice(null);},[game.turnIndex,game.mustMoveRobber]);
   useEffect(()=>{if(myTurn&&game.freeRoads>0)setMode("road");},[myTurn,game.freeRoads]);
-  useEffect(() => { if (logs.current && followLog.current) logs.current.scrollTop = logs.current.scrollHeight; }, [game.log.at(-1)?.id, social]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(null), 2600); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => {
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setPanel(null); setMenu(false); setSocial(false); clearMode(); } };
@@ -282,7 +286,7 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
   // Seats run clockwise from the player after you, so you are always last: nearest your own hand.
   const seat = game.players.findIndex(p=>p.id===game.me), seats = [...game.players.slice(seat+1),...game.players.slice(0,seat+1)];
   const players = <PlayerSeats game={game} seats={seats} held={held}/>, bank = <BankRow game={game}/>;
-  const chat = <section className="table-chat" aria-label="Game log and chat"><div className="table-log" ref={logs} onScroll={event => { const el=event.currentTarget; followLog.current=el.scrollHeight-el.scrollTop-el.clientHeight<40; }}>{game.log.map(item => <div key={item.id} className={item.kind === "chat" ? "message" : "game-event"} style={{"--player":game.players.find(p => p.id === item.playerId)?.color} as any}>{item.kind === "chat" && <b>{game.players.find(p => p.id === item.playerId)?.name || <><Eye aria-label="Watching"/> {item.name}</>}</b>}<span>{item.text}</span></div>)}</div><form className="table-compose" onSubmit={e => { e.preventDefault(); sendChat(); }}><input aria-label="Table chat" value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Say something…" maxLength={220}/><button aria-label="Send message" disabled={!chatText.trim() || busy}><Send/></button></form></section>;
+  const chat = <section className="table-chat" aria-label="Game log and chat"><TableLog game={game}/><form className="table-compose" onSubmit={e => { e.preventDefault(); sendChat(); }}><input aria-label="Table chat" value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Say something…" maxLength={220}/><button aria-label="Send message" disabled={!chatText.trim() || busy}><Send/></button></form></section>;
   const trading = panel === "trade" && !discardOpen && !watching, spectators = game.spectators || [];
   const selecting = !!mode && !(game.freeRoads > 0);
   const cue = settling ? "" : turnCue(game,mode), prompt = turnPrompt(game,mode,buying);
@@ -494,12 +498,13 @@ export function BoardShowcase() {
 }
 
 function Lobby({ game, act, leave, busy, error, toast, setToast }: any) {
-  const owner = game.ownerId === game.me;
+  const owner = game.ownerId === game.me, host = game.players.find((p: any) => p.id === game.ownerId);
+  const [tab, setTab] = useState<"players" | "settings">("players");
   const previewBoard=useMemo(()=>createBoard(game.settings.mapSize,game.code,game.settings.mapStyle||"balanced",game.settings.mapShape||"classic"),[game.settings.mapSize,game.code,game.settings.mapStyle,game.settings.mapShape]);
   const inlandSpots = foundingCapacity(previewBoard);
   const fitsInlandSetup = inlandSpots >= game.players.length * 2;
   const copy = async () => { try{await navigator.clipboard.writeText(location.href);setToast("Invite link copied");}catch{setToast("Room code: "+game.code);}setTimeout(()=>setToast(""),2200); };
-  return <main className="lobby-page"><header><div className="brand"><Logo /><span>Harbor <i>&</i> Hearth</span></div><button className="quiet danger" onClick={leave}><DoorOpen /> Leave room</button></header><section className="lobby-wrap"><div className="lobby-main"><h1>Lobby</h1><p className="sub">Share the code to invite players.{owner&&" Keep this tab open: the game runs in it."}</p><button className="invite-code" onClick={copy}><span>ROOM CODE</span><b>{game.code}</b><Copy /></button><div className="seat-grid">{Array.from({ length: 8 }).map((_, i) => { const p = game.players[i]; return p ? <div className="seat occupied" key={p.id}><div className="avatar large" style={{ background: p.color }}>{p.name[0].toUpperCase()}<i className={p.connected?"online":"offline"} /></div><div><strong>{p.name}</strong><span>{p.id === game.ownerId ? "Owner" : p.connected ? "Connected" : "Disconnected"}</span></div>{p.id === game.ownerId && <Crown />}{owner && p.id !== game.me && <button type="button" className="seat-remove" aria-label={"Remove "+p.name} title={"Remove "+p.name} disabled={busy} onClick={()=>act("removePlayer",{player:p.id})}><X/></button>}</div> : <div className="seat open" key={i}><div className="empty-seat"><Users /></div><div><strong>Open seat</strong></div></div>})}</div></div><aside className="settings-card"><div className="settings-head"><Landmark /><div><p>Game settings</p>{!owner && <span>Only the owner can change these</span>}</div></div><LobbySelect label="Island size" value={game.settings.mapSize} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { mapSize: v })} options={MAP_SIZE_KEYS.map(s=>[s,`${MAP_SIZES[s].label} · ${MAP_SIZES[s].tiles} tiles · ${MAP_SIZES[s].players}p`])} /><MapShapePicker size={game.settings.mapSize} value={game.settings.mapShape||"classic"} disabled={!owner||busy} onChange={shape=>act("updateSettings",{mapShape:shape})}/><MapRecommendation size={game.settings.mapSize} players={game.players.length}/><LobbySelect label="Layout" value={game.settings.mapStyle || "balanced"} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { mapStyle: v })} hint={LAYOUT_HINTS[game.settings.mapStyle || "balanced"]} options={[["balanced","Balanced"],["classic","Spiral"],["wild","Wild"]]} /><LobbySelect label="Pace" value={game.settings.variant} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { variant: v })} hint={paceHint(game.settings)} options={[["classic","Classic · 10 points"],["swift","Swift · 8 points"],["generous","Generous · extra cards"]]} /><LobbySelect label="Clock" value={game.settings.turnTimer} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { turnTimer: +v })} options={[["0","No turn clock"],["90","90 seconds"],["120","2 minutes"],["180","3 minutes"]]} /><DiscardLimitSetting game={game} disabled={!owner || busy} act={act}/>{owner ? <button className="primary full start-game" disabled={busy || game.players.length < 2 || !fitsInlandSetup} onClick={() => act("start")}><Anchor /> Start game <ArrowRight /></button> : <div className="waiting-owner"><span /><p>Waiting for the owner to begin</p></div>}<p className="settings-foot" role="status">{!fitsInlandSetup ? `Only ${inlandSpots} inland starting spots; your crew needs ${game.players.length*2}. Choose a larger island or another shape.` : `${previewBoard.tiles.length} land · ${previewBoard.ports.length} harbors. Free starts inland; coastal settlements unlock afterward.`}</p></aside></section>{error && <div className="toast error"><X />{error}</div>}{toast && <div className="toast success"><Check />{toast}</div>}</main>;
+  return <main className="lobby-page"><header><div className="brand"><Logo /><span>Harbor <i>&</i> Hearth</span></div><button className="quiet danger" onClick={leave}><DoorOpen /> Leave room</button></header><section className="lobby-wrap" data-tab={tab}><div className="lobby-tabs" role="group" aria-label="Show"><button type="button" aria-pressed={tab==="players"} onClick={()=>setTab("players")}><Users/>Players {game.players.length}/8</button><button type="button" aria-pressed={tab==="settings"} onClick={()=>setTab("settings")}><Landmark/>Settings</button></div><div className="lobby-main"><h1>Lobby</h1><p className="sub">Share the code to invite players.{owner&&" Keep this tab open: the game runs in it."}</p><button className="invite-code" onClick={copy}><span>ROOM CODE</span><b>{game.code}</b><Copy /></button><div className="seat-grid">{Array.from({ length: 8 }).map((_, i) => { const p = game.players[i]; return p ? <div className="seat occupied" key={p.id}><div className="avatar large" style={{ background: p.color }}>{p.name[0].toUpperCase()}<i className={p.connected?"online":"offline"} /></div><div><strong>{p.name}</strong><span>{p.id === game.ownerId ? "Owner" : p.connected ? "Connected" : "Disconnected"}</span></div>{p.id === game.ownerId && <Crown />}{owner && p.id !== game.me && <button type="button" className="seat-remove" aria-label={"Remove "+p.name} title={"Remove "+p.name} disabled={busy} onClick={()=>act("removePlayer",{player:p.id})}><X/></button>}</div> : <div className="seat open" key={i}><div className="empty-seat"><Users /></div><div><strong>Open seat</strong></div></div>})}</div></div><aside className="settings-card"><div className="settings-head"><Landmark /><div><p>Game settings</p>{!owner && <span>Only the owner can change these</span>}</div></div><div className="settings-body"><div><LobbySelect label="Island size" value={game.settings.mapSize} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { mapSize: v })} options={MAP_SIZE_KEYS.map(s=>[s,`${MAP_SIZES[s].label} · ${MAP_SIZES[s].tiles} tiles · ${MAP_SIZES[s].players}p`])} /><MapShapePicker size={game.settings.mapSize} value={game.settings.mapShape||"classic"} disabled={!owner||busy} onChange={shape=>act("updateSettings",{mapShape:shape})}/><MapRecommendation size={game.settings.mapSize} players={game.players.length}/><p className="settings-foot">{previewBoard.tiles.length} land · {previewBoard.ports.length} harbors. Free starts inland; coastal settlements unlock afterward.</p></div><div><LobbySelect label="Layout" value={game.settings.mapStyle || "balanced"} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { mapStyle: v })} hint={LAYOUT_HINTS[game.settings.mapStyle || "balanced"]} options={[["balanced","Balanced"],["classic","Spiral"],["wild","Wild"]]} /><LobbySelect label="Pace" value={game.settings.variant} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { variant: v })} hint={paceHint(game.settings)} options={[["classic","Classic · 10 points"],["swift","Swift · 8 points"],["generous","Generous · extra cards"]]} /><LobbySelect label="Clock" value={game.settings.turnTimer} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { turnTimer: +v })} options={[["0","No turn clock"],["90","90 seconds"],["120","2 minutes"],["180","3 minutes"]]} /><DiscardLimitSetting game={game} disabled={!owner || busy} act={act}/></div></div></aside><footer className="lobby-start"><p role="status">{!fitsInlandSetup ? `Only ${inlandSpots} inland starting spots for ${game.players.length} players. Choose a larger island or another shape.` : game.players.length < 2 ? "At least one more player has to join." : owner ? `${game.players.length} players are in. Start when everyone is ready.` : `${game.players.length} players are in.`}</p>{owner ? <button className="primary full start-game" disabled={busy || game.players.length < 2 || !fitsInlandSetup} onClick={() => act("start")}><Anchor /> Start game <ArrowRight /></button> : <div className="waiting-owner"><span /><p>Waiting for {host?.name || "the owner"} to start</p></div>}</footer></section>{error && <div className="toast error"><X />{error}</div>}{toast && <div className="toast success"><Check />{toast}</div>}</main>;
 }
 /** What each choice does, in one line. It stays on screen because phones have no hover. */
 const LAYOUT_HINTS: Record<string, string> = {

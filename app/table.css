@@ -27,16 +27,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .table-shell *{box-sizing:border-box}
 .table-sea{grid-area:1/1;position:relative;min-width:0;min-height:0;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 45%,#5cc4f2 0,#2a9fe2 45%,#1577bf 100%)}
 .sea-waves{position:absolute;inset:-30px -30px -30px -210px;animation:swell 30s linear infinite;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='130'%3E%3Cpath d='M22 26q9 8 18 0t18 0M108 92q9 8 18 0t18 0' fill='none' stroke='%23fff' stroke-opacity='.13' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");pointer-events:none}
-/* A dolphin the length of half a wave: out of one end, one somersault, into the other. Its window ends at the waterline. */
+/* A small dolphin arcs out of one end of a wave and dives in at the other, always pointing the way it moves. The window ends at the waterline, so the water hides it. */
 .dolphin{position:absolute;width:36px;height:0}.dolphin.back{transform:scaleX(-1)}
-.dolphin-air{position:absolute;left:-14px;bottom:-5px;width:64px;height:44px;overflow:hidden}
-.dolphin-along{position:absolute;left:14px;bottom:0;animation:dolphin-along 1.5s linear both}.dolphin-up{animation:dolphin-up 1.5s both}
-.dolphin svg{position:absolute;left:-10px;bottom:-14px;width:20px;height:11px;overflow:visible;animation:dolphin-flip 1.5s linear both}
+.dolphin-air{position:absolute;left:-14px;bottom:-2px;width:64px;height:40px;overflow:hidden}
+.dolphin-along{position:absolute;left:12px;bottom:0;animation:dolphin-along 1.3s linear both}.dolphin-up{animation:dolphin-up 1.3s both}
+.dolphin svg{position:absolute;left:-10px;bottom:-5px;width:20px;height:11px;overflow:visible;animation:dolphin-turn 1.3s linear both}
 .dolphin-body{fill:#5b7f9e;stroke:#2c4c68;stroke-width:1.2;stroke-linejoin:round}.dolphin-belly{fill:#e3eff6}.dolphin circle{fill:#1b2f42}
-.splash{position:absolute;left:-6px;top:-2px;width:12px;height:5px;border:1.5px solid #fff;border-radius:50%;opacity:0;animation:splash .6s ease-out .12s}.splash.out{left:30px;animation-delay:1.22s}
-@keyframes dolphin-along{to{transform:translateX(36px)}}
-@keyframes dolphin-up{0%,100%{transform:translateY(4px)}0%{animation-timing-function:cubic-bezier(.2,.6,.4,1)}50%{transform:translateY(-27px);animation-timing-function:cubic-bezier(.6,0,.8,.4)}}
-@keyframes dolphin-flip{0%{transform:rotate(-65deg)}28%{transform:rotate(-35deg)}72%{transform:rotate(-325deg)}100%{transform:rotate(-295deg)}}
+.splash{position:absolute;left:-4px;top:-2px;width:10px;height:4px;border:1.5px solid #fff;border-radius:50%;opacity:0;animation:splash .6s ease-out .2s}.splash.out{left:30px;animation-delay:1.05s}
+/* Up and down are exact halves of a parabola, and the turn is the slope of it. */
+@keyframes dolphin-along{to{transform:translateX(40px)}}
+@keyframes dolphin-up{0%,100%{transform:translateY(12px)}0%{animation-timing-function:cubic-bezier(.333,.667,.667,1)}50%{transform:translateY(-15px);animation-timing-function:cubic-bezier(.333,0,.667,.333)}}
+@keyframes dolphin-turn{0%{transform:rotate(-70deg)}12.5%{transform:rotate(-64deg)}25%{transform:rotate(-53deg)}37.5%{transform:rotate(-34deg)}50%{transform:none}62.5%{transform:rotate(34deg)}75%{transform:rotate(53deg)}87.5%{transform:rotate(64deg)}100%{transform:rotate(70deg)}}
 @keyframes splash{0%{opacity:.75;transform:scale(.3)}100%{opacity:0;transform:scale(1.5)}}
 /* The water breathes and boats rock, slowly enough to notice only when nothing else moves. */
 /* Always left to right, by exactly one repeat of the pattern, so the loop has no seam. */
@@ -186,8 +187,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 
 /* Side: log, bank, opponents, then you. */
 .table-side{grid-column:2;grid-row:1/3;min-height:0;display:flex;flex-direction:column;gap:8px;padding:10px;border-left:4px solid var(--wood-deep);background:var(--grain-image),linear-gradient(90deg,#7c4a23,var(--wood) 12%,#7c4a23);z-index:9}
-.table-chat{flex:1;min-height:90px;display:flex;flex-direction:column;border:2px solid var(--edge);border-radius:12px;background:var(--parchment);overflow:hidden}
-.table-log{flex:1;min-height:0;overflow:auto;padding:8px 11px;scrollbar-width:thin;scrollbar-color:#b89868 transparent;overscroll-behavior:contain}
+.table-chat{flex:1 0 110px;min-height:0;display:flex;flex-direction:column;border:2px solid var(--edge);border-radius:12px;background:var(--parchment);overflow:hidden}
+.table-log-area{flex:1;min-height:0;position:relative;display:flex}
+.log-newest{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:30px;padding:0 12px 0 9px;border:2px solid var(--edge);border-radius:15px;background:var(--gold);color:#4a2a05;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px #0005}.log-newest svg{width:15px;height:15px}
+.table-log{flex:1;min-width:0;overflow:auto;padding:8px 11px;scrollbar-width:thin;scrollbar-color:#b89868 transparent;overscroll-behavior:contain}
 .game-event{padding:4px 0;font-size:12px;line-height:1.4;color:var(--ink-soft)}
 .message{margin:5px 0;padding:6px 9px;border-left:5px solid var(--player);border-radius:7px;background:#fffaf0;font-size:13px;line-height:1.35;overflow-wrap:anywhere}.message b{display:block;font-size:11px}
 .table-compose{display:flex;align-items:center;border-top:2px solid #d9bf8b;background:#fffaf0;flex:none}
@@ -197,10 +200,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .bank-label{display:grid;place-items:center;color:#ffe2a6}.bank-label svg{width:20px;height:20px}.bank-label small{font-size:10px;font-weight:800}
 .bank-card{height:42px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid #fff8e4;border-radius:7px;background:linear-gradient(var(--resource),var(--resource-2));color:#fff}
 .bank-card svg{width:17px;height:17px}.bank-card b{font-size:13px;line-height:1.1;text-shadow:0 1px 1px #000a}
-.table-players{flex:none;display:flex;flex-direction:column;gap:6px;max-height:62%;overflow:hidden auto;padding:3px;margin:-3px;scrollbar-width:thin}
-.table-player{--gap:6px;display:flex;align-items:center;gap:10px;min-height:58px;padding:5px 8px;border:2px solid var(--edge);border-radius:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--player) 38%,var(--parchment)),var(--parchment) 55%);min-width:0;flex:none}
+/* One player per row, always with all four counts. Rows get shorter before the log does. */
+.table-players{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:hidden auto;padding:3px;margin:-3px;scrollbar-width:thin}
+.table-player{--gap:6px;display:flex;align-items:center;gap:10px;min-height:44px;padding:2px 8px;border:2px solid var(--edge);border-radius:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--player) 38%,var(--parchment)),var(--parchment) 55%);min-width:0;flex:0 1 60px}
+.table-players:is([data-count="7"],[data-count="8"]) .table-player{flex-basis:51px}
 .table-player.current{border-color:#fff;outline:3px solid var(--gold);outline-offset:-1px}
-.table-player.me{min-height:66px}
 .player-badge{position:relative;flex:none;width:42px;height:48px}.avatar{width:42px;height:42px;display:grid;place-items:center;border:3px solid #fff8e4;border-radius:50%;color:#fff;font-size:18px;font-weight:900;text-shadow:0 1px 2px #000a;box-shadow:0 0 0 1.5px #2b1808;position:relative;flex:none}
 .avatar i{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border:2px solid #fff;border-radius:50%}.avatar .online{background:#3cc34b}.avatar .offline{background:#8d8d8d}
 .player-points{position:absolute;left:50%;bottom:-3px;transform:translateX(-50%);min-width:30px;padding:0 6px;text-align:center;font-size:14px;line-height:18px;font-weight:900;color:#4a2a05;background:var(--gold);border:1.5px solid #4a2a05;border-radius:5px}
@@ -295,20 +299,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .winner-card{position:absolute;z-index:45;left:50%;top:50%;translate:-50% -50%;width:min(400px,calc(100vw - 24px));max-height:calc(var(--sheet-height) - 24px);overflow:auto;padding:30px;text-align:center;border:4px solid var(--gold-dark);border-radius:22px;background:radial-gradient(circle at 50% 0,#fff6c9,var(--parchment) 70%);box-shadow:0 7px 0 var(--wood-deep),0 20px 80px #000a;overflow-wrap:anywhere;animation:rise .3s ease-out}.winner-card>svg{width:64px;height:64px;color:var(--gold-dark);margin:0 auto}.winner-card h2{margin:8px 0 18px;font:900 30px var(--game-font)}.winner-card .primary{padding:8px 24px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:1240px){.table-shell{grid-template-columns:minmax(0,1fr) 260px}.action-bar{gap:5px}.action-button{width:61px}.action-button b{font-size:10px}.turn-button{width:88px;font-size:13px}.hand-card{--w:62px;--h:90px}.table-tray{gap:10px}.trade-panel{bottom:calc(100% + 46px)}.hand-warning{display:none}}
-@media(max-height:700px) and (min-width:901px){.table-player{min-height:48px;padding-block:3px}.table-player.me{min-height:52px}.table-chat{min-height:70px}}
-/* Five or more: opponents pair up so your own panel never scrolls away. */
-@media(min-width:901px){
- .table-players:is([data-count="5"],[data-count="6"],[data-count="7"],[data-count="8"]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-height:70%}
- .table-players:not([data-count="2"],[data-count="3"],[data-count="4"]) .table-player:not(.me){min-height:46px;padding:3px 5px;gap:6px}
- .table-players:not([data-count="2"],[data-count="3"],[data-count="4"]) .me{grid-column:1/-1}
- .table-players:not([data-count="2"],[data-count="3"],[data-count="4"]) :not(.me)>.player-badge{width:32px;height:38px}
- .table-players:not([data-count="2"],[data-count="3"],[data-count="4"]) :not(.me)>.player-badge .avatar{width:32px;height:32px;font-size:14px;border-width:2px}
- .table-players:not([data-count="2"],[data-count="3"],[data-count="4"]) :not(.me)>.player-info strong{font-size:12px}
- .table-players:not([data-count="2"],[data-count="3"],[data-count="4"]) :not(.me)>.player-info .player-stats{display:flex;gap:3px;margin-top:2px}
- .table-players:not([data-count="2"],[data-count="3"],[data-count="4"]) :not(.me)>.player-info .stat{height:18px;padding:0 3px;font-size:12px;gap:1px}
- .table-players:not([data-count="2"],[data-count="3"],[data-count="4"]) :not(.me)>.player-info .stat svg{width:12px;height:12px}
- .table-players:not([data-count="2"],[data-count="3"],[data-count="4"]) :not(.me)>.player-info .award:not(.held){display:none}
-}
+@media(max-height:700px) and (min-width:901px){.table-chat{flex-basis:80px}}
 @media(min-width:901px) and (max-width:1120px){.hand-card{--w:50px;--h:78px;--step:4px;min-width:38px}.table-hand{gap:7px}.progress-stack{margin-left:0}.hand-card small{font-size:9px;letter-spacing:-.03em}.hand-card .resource-glyph,.hand-card .resource-card>svg{width:28px;height:28px}.action-bar{gap:4px}.action-button{width:55px}.action-button b{font-size:9.500px;letter-spacing:-.03em}.action-cost i{width:9px}.turn-button{width:78px}}
 @media(prefers-reduced-motion:reduce){
  .side-panel *,.side-panel *:before,.loading-screen *,.table-shell *,.table-shell *:before,.table-shell *:after,.side-panel,.table-menu{animation:none!important;transition:none!important}

@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from "react";
 
 /** The wave pattern repeats every 180 by 130 pixels, with two waves in each. Positions match .sea-waves in table.css. */
 const TILE = { width: 180, height: 130 }, WAVES = [{ x: 22, y: 26 }, { x: 108, y: 92 }], WAVE_WIDTH = 36;
-const FIRST_LEAP_S = [6, 12], NEXT_LEAP_S = [14, 32], LEAP_MS = 1500;
+const FIRST_LEAP_S = [6, 12], NEXT_LEAP_S = [14, 32], LEAP_MS = 1300;
 const between = ([from, to]: number[]) => (from + Math.random() * (to - from)) * 1000;
 
-/** Moving water, and now and then a very small dolphin that flips from one end of a wave to the other. */
+/** Moving water, and now and then a very small dolphin that leaps from one end of a wave to the other. */
 export function SeaWaves() {
   const root = useRef<HTMLDivElement>(null), [leap, setLeap] = useState<{ x: number; y: number; back: boolean; id: number } | null>(null);
   useEffect(() => {
@@ -20,7 +20,7 @@ export function SeaWaves() {
       const taken = [...document.querySelectorAll(".shallows polygon,.harbor-marker,.board-tools,.table-tools,.table-offer,.dice-tray,.turn-ribbon")].map(node => node.getBoundingClientRect());
       const free: { x: number; y: number }[] = [];
       for (let row = 0; row * TILE.height < from.height; row++) for (let column = 0; column * TILE.width < from.width; column++) for (const wave of WAVES) {
-        const x = column * TILE.width + wave.x, y = row * TILE.height + wave.y, left = from.left + x - 12, right = left + WAVE_WIDTH + 24, top = from.top + y - 34, bottom = from.top + y + 10;
+        const x = column * TILE.width + wave.x, y = row * TILE.height + wave.y, left = from.left + x - 12, right = left + WAVE_WIDTH + 24, top = from.top + y - 28, bottom = from.top + y + 10;
         if (left > view.left && right < view.right && top > view.top && bottom < view.bottom && !taken.some(r => r.right > left && r.left < right && r.bottom > top && r.top < bottom)) free.push({ x, y });
       }
       if (!free.length) return;
