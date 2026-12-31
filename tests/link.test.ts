@@ -76,8 +76,8 @@ assert.equal(savedRoom(code)!.state.players.length,2);
  assert.ok(details.slice(before).every(d=>d===""),"The player never saw a disconnect");
  // Coming back from a locked screen, the dead connection is found in moments.
  await pause(50);const stale=wire.connection as unknown as FakeConnection;stale.send=()=>{};at=Date.now();wire.check();assert.equal(await g.action("chat",{text:"Unlocked"}),true);assert.ok(Date.now()-at<2500);
- // A connection that closes is dialled again by itself.
- (wire.connection as unknown as FakeConnection).close();await until(()=>!wire.connection,"closed");await until(()=>!!wire.connection?.open,"redialled");
+ // A connection that closes is dialled again by itself. On a fast machine that takes a moment too short to catch, so look for the new one.
+ const cut=wire.connection;(cut as unknown as FakeConnection).close();await until(()=>wire.connection!==cut&&!!wire.connection?.open,"redialled");
  // After a network change the host registers again at once, without cutting off anyone who is connected.
  const peer=reopened.peer as unknown as FakePeer,live=wire.connection;reopened.check(true);await pause(30);assert.equal(service.get("harbor-hearth-v1-"+code),peer);assert.equal(wire.connection,live);assert.ok(live!.open);}
 // Junk closes only the connection that sent it.
