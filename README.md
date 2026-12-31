@@ -1,8 +1,8 @@
-# Harbor & Hearth
+# Hearth & Harbor
 
 An online hex-board strategy game for private groups of 2–8 players. There is no game server: the website is only static files, and the player who creates a room runs the game in their browser. Everyone else connects straight to that browser with the six-character room code.
 
-Play it at https://harbor-and-hearth.ghurikiprabhanjana.workers.dev
+Play it at https://hearth-and-harbor.ghurikiprabhanjana.workers.dev
 
 ## Run it
 
