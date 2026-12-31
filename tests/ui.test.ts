@@ -6,7 +6,7 @@ import {build} from "esbuild";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {applyAction,createBoard,createRoom,createPlayer,publicState,scaledProgressDeck,validateSettings,COLORS,RESOURCES,type Inventory} from "../lib/game.ts";
-import {handEntries,changeTradeQuantity,tradeDraftState,bankDeal} from "../lib/ui-state.ts";
+import {handEntries,changeTradeQuantity,tradeDraftState,bankDeal,newMessages} from "../lib/ui-state.ts";
 
 const empty=():Inventory=>({lumber:0,brick:0,grain:0,wool:0,ore:0});
 function fixture(){
@@ -254,8 +254,20 @@ try{
   assert(offTurn.includes("Offer to "+game.players[1].name)&&!offTurn.includes(">Bank<"),"Off your turn you can only ask the active player");
   const offered={...game,offers:[{id:"o1",from:game.me,target:null,give,receive,createdAt:Date.now(),acceptedBy:["ravi"],rejectedBy:["nora"]}]};
   const watched=renderToStaticMarkup(createElement(ui.GameTable,{game:{...offered,me:"someone-else",spectators:[{id:"someone-else",name:"Zed"}]},act:async()=>true,busy:false,clearError:noop,leave:noop}));
-  assert(watched.includes("You are watching")&&watched.includes("table-offer")&&!watched.includes("action-bar")&&!watched.includes("offer-actions")&&!watched.includes("offer-take"),"Spectators see offers but have nothing to press");
+  assert(watched.includes("You are watching")&&watched.includes("offer-row")&&!watched.includes("action-bar")&&!watched.includes("offer-actions")&&!watched.includes("offer-take"),"Spectators see offers but have nothing to press");
   const choosing=renderToStaticMarkup(createElement(ui.GameTable,{game:offered,act:async()=>true,busy:false,clearError:noop,leave:noop}));
+  const scored=(who:string,status="playing")=>renderToStaticMarkup(createElement(ui.GameTable,{game:{...game,status,players:game.players.map((p:{id:string})=>p.id===who?{...p,victoryCards:1}:p)},act:async()=>true,busy:false,clearError:noop,leave:noop}));
+  assert(/points everyone can see, and 1 only you know about[^>]*>3<i>\+1<\/i>/.test(scored(game.me)),"Your hidden points stand apart from the ones others see");
+  assert(!scored("ravi").includes("<i>+")&&!scored(game.me,"finished").includes("<i>+"),"Nobody else's show, and at the end they are all counted");
+  // The chat button on phones counts what others have said since the chat was last open.
+  const line=(id:string,kind:string,playerId?:string)=>({id,at:1,kind,text:"x",playerId}) as any, met=new Set<string>();
+  newMessages(met,[line("a","chat","ravi"),line("b","event")],"me");
+  const later=[line("b","event"),line("c","chat","ravi"),line("d","chat","me"),line("e","event","ravi"),line("f","chat")];
+  assert.equal(newMessages(met,later,"me"),2,"Counts others and spectators, not yourself, events or lines met before");
+  assert.equal(newMessages(met,later.slice(2),"me"),0,"The same lines never count twice, even as old ones drop off");
+  assert(!choosing.includes("chat-badge"),"Messages from before you sat down are not new");
+  assert(/\.chat-badge\{position:absolute/.test(css)&&/\.confirm-dock\{position:absolute/.test(css),"Neither the badge nor the confirm bar moves anything");
+  assert(/\.confirm-dock:has\(\.board-confirm\)>:not\(\.board-confirm\)/.test(css),"The turn banner's place on phones shows one thing at a time");
   assert(choosing.includes("Trade with Ravi")&&!choosing.includes("Trade with Nora"),"Only those who accepted can be picked");
   assert(trade.includes("Offer to players")&&trade.includes("Bank")&&trade.indexOf("You get")<trade.indexOf("You give"));
   const counter=renderToStaticMarkup(createElement(ui.TradePanel,{...tradeProps,counterOfferId:game.offers[0].id}));

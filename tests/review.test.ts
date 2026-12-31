@@ -47,7 +47,7 @@ for(const single of [false,true]){
 s=fixture();applyAction(s,"a","offerTrade",{give:{lumber:1},receive:{ore:1}});
 applyAction(s,"b","offerTrade",{target:"a",give:{ore:2},receive:{lumber:1}});
 applyAction(s,"a","cancelTrade",{offer:s.offers.find(o=>o.from==="a")!.id});assert.deepEqual(s.offers.map(o=>o.from),["b"]);
-applyAction(s,"a","offerTrade",{give:{lumber:1},receive:{ore:1}});const offer=s.offers.find(o=>o.from==="a")!.id;
+s.players[0].offeredAt=0;applyAction(s,"a","offerTrade",{give:{lumber:1},receive:{ore:1}});const offer=s.offers.find(o=>o.from==="a")!.id;
 applyAction(s,"b","rejectTrade",{offer});rejects(s,"a","acceptTrade",{offer});
 applyAction(s,"a","endTurn",{});assert.equal(s.offers.length,0,"all offers expire on turn change");
 // Raider choice: no hidden auto-selection when two opponents are eligible.
@@ -80,7 +80,8 @@ advanceExpiredTurn(s);assert.equal(s.turnIndex,1);assert.equal(s.players[0].conn
 s=fixture();s.settings.turnTimer=90;roll(s,7);s.turnStartedAt=Date.now()-91000;
 advanceExpiredTurn(s);assert.equal(Object.keys(s.pendingDiscards||{}).length,0);assert.ok(s.mustMoveRobber);
 s=createRoom("CLOCK1","A","a","ta",validateSettings({turnTimer:90}));s.players.push(createPlayer("b","tb","B",1));applyAction(s,"a","start",{});
-for(let i=0;i<4;i++){s.turnStartedAt=Date.now()-91000;assert.equal(advanceExpiredTurn(s),true);}
+// Once both have missed a turn the game waits, so each says they are back before the clock places for them again.
+for(let i=0;i<4;i++){const p=s.players[s.turnIndex];if(p.away)applyAction(s,p.id,"back",{});p.played=false;s.turnStartedAt=Date.now()-91000;assert.equal(advanceExpiredTurn(s),true);}
 assert.equal(s.stage,"roll");assert.equal(s.buildings.length,4);
 let maps=0;
 for(const size of ["compact","standard","grand"] as const)for(const shape of ["classic","lagoon","crescent"] as const)for(let seed=0;seed<40;seed++){

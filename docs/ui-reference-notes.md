@@ -144,3 +144,29 @@ No artwork was copied from the reference games. Terrain and pieces are original 
 ## Netlify badge
 
 The badge is turned off. If it returns, `--badge-space` in `app/mobile.css` keeps controls clear of it.
+
+## Crowded tables and trade offers
+
+Checked on 31 December 2026 with eight players and seven offers. On a 375 × 740 phone the player list took 198 px, the sea had 249 px, and offers covered most of it.
+
+- Colonist met the same problem in its Rush mode: offers were everywhere, worst on phones. Letting players hide them was not enough, so answered offers go away at once and offers you cannot pay for are not shown (https://blog.colonist.io/colonist-rush-development/). The same post keeps refused offers in the normal game, because a no often means "not yet".
+- So one offer is open at a time. An answer folds it away, and it can be opened again to change your mind. Nothing opens by itself unless you can act on it, and never over an offer you are reading or a trade you are writing (`nextOpenOffer` in `lib/ui-state.ts`).
+- A player has at most one offer, so on phones it hangs on their card in the player list: a mark, and the card is the button. Any number of offers leaves the island clear. Wider screens show the other offers as one line each.
+- On phones players sit side by side, in one row or two, read left to right in order of turns.
+- `OFFER_WAIT_MS`: five seconds between one player's offers, kept by the host. No source gave a figure. Five is enough to stop a flood and short enough to correct a mistake. A trade that goes through ends the wait.
+- Turns follow the seats from a randomly drawn first player, in the founding round too. Before, the founding round had its own random order that matched no list on screen.
+- Points in your own victory point cards are written apart, "3+1". Others see 3. No published convention was found.
+- A turn played by the clock rolls and ends in one update. `lastRoll` outlives the turn, so that roll is still shown. Before, cards arrived while the dice kept showing an older number. The odds were fair all along: 40,000 rolls at each table size from two to eight players matched two fair dice (`tests/away.test.ts` keeps a shorter check).
+
+## Phones
+
+Checked on 31 December 2026: ten screens at 320 × 568, 360 × 640, 390 × 844 and 740 × 360, measured for tap size, text size and overflow.
+
+- The chat button counts messages from others since the chat was last open, up to 9+, and shows nothing at zero. Game events do not count. A number suits a count and a dot only says "something changed" (https://design.sis.gov.uk/components/badge); top right keeps the icon visible (https://ix.siemens.io/docs/components/badge/guide). The number is also in the button's label and is announced.
+- Reviews of Colonist's phone app complain of small buttons, trades that are easy to mistap and unreadable chat (https://apps.apple.com/us/app/colonist-io/id6444831129?see-all=reviews&platform=iphone, https://colonist.io/open-app). Text in the chat sheet is 15 px.
+- Confirming a spot happens in the turn banner, not on the map: main actions belong at the bottom centre (https://gamedesign.gg/articles/mobile-game-ux-design/), and a button over the map hides spots. The turn clock stays in the bar.
+- Buttons aim for 44 px, at least 40, against 44 pt from Apple and 48 dp from Google. Trade cards may be narrower on the smallest screens and sideways, above the 24 px floor (https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum).
+- Zoom out and Fit appear on phones only once the map is zoomed in.
+- Nothing that waits for an answer lies over the map. An open offer, a harbor's rate and the away notice take the turn banner's place, one at a time: confirming a spot first, then the harbor, away, the offer. The turn clock stays in all but the away notice. A reviewer of Colonist's app wrote that trades are too big and hide the map (https://apps.apple.com/us/app/colonist-io/id6444831129). No source shows an offer in a turn banner; that part is our own.
+- Short messages show over the bank counts, between the two buttons, not over the players.
+- On short phones the trade sheet fills exactly the space between the top row and the banner.

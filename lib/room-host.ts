@@ -19,6 +19,7 @@ export type SavedRoom = {
 export function shiftTimes(state: GameState, ms: number) {
   state.turnStartedAt += ms;
   for (const seat of [...state.players, ...(state.spectators || [])]) { seat.lastSeen += ms; if (seat.pace) seat.pace.at += ms; }
+  for (const p of state.players) if (p.offeredAt) p.offeredAt += ms;
   for (const offer of state.offers) offer.createdAt += ms;
 }
 

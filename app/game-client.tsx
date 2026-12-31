@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { MAP_SIZES, MAP_SHAPES, MAP_SIZE_KEYS, MAP_SHAPE_KEYS, recommendMap, type MapSize, type MapShape } from "@/lib/game";
 import { RoomClient, type Connection } from "@/lib/room-client";
 import { STARTED } from "@/lib/room-host";
@@ -8,7 +9,7 @@ import { createRoom, forgetRoom, joinRoom, newToken, savedRoom, SeatLink, type E
 import {useCompactLayout,useAppViewport,useWakeLock} from "./use-mobile";
 import {useBoardCamera} from "./use-board-camera";
 import {segmentDistance} from "@/lib/board-camera";
-import { changeTradeQuantity, tradeDraftState, bankDeal, CARD_STAGGER_MS } from "@/lib/ui-state";
+import { askedFor, changeTradeQuantity, newMessages, nextOpenOffer, offerRole, offerWait, tradeDraftState, bankDeal, CARD_STAGGER_MS } from "@/lib/ui-state";
 import { DICE_MS, SLIDE_MS } from "@/lib/motion";
 import { awardsBetween, taps, type AwardChange } from "@/lib/sounds";
 import { useTableMotion, without, type Held } from "./table-motion";
@@ -19,7 +20,7 @@ import { TableLog } from "./table-log";
 import { SeaWaves } from "./sea-life";
 import { Dialog as AccessibleDialog, Popover as AccessiblePopover } from "radix-ui";
 import { Anchor, ArrowDown, ArrowLeftRight as Trade, ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, ChevronsRight, Copy, Crown, DoorOpen, Eye, Flag, Hammer, Hand, Hourglass, Landmark, Layers, Maximize, Menu, MessageCircle, Minus, Pencil, Plus, RotateCcw, Route, Send, Shield, Sparkles, Swords, Timer, Users, Volume2, VolumeX, X } from "lucide-react";
-import { applyAction, turnSeconds, AWAY_SECONDS, automaticDiscardLimit, discardLimit, DISCARD_LIMITS, TARGET_POINTS, TURN_TIMERS, OFFER_MS, foundingCapacity, resolveSeven, createBoard, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength, scaledProgressDeck, shuffle, type Board, type GameState, type Inventory, type PublicState, type Resource } from "@/lib/game";
+import { applyAction, turnSeconds, AWAY_SECONDS, automaticDiscardLimit, discardLimit, DISCARD_LIMITS, TARGET_POINTS, TURN_TIMERS, OFFER_MS, OFFER_WAIT_MS, foundingCapacity, resolveSeven, createBoard, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength, scaledProgressDeck, shuffle, type Board, type GameState, type Inventory, type PublicState, type Resource } from "@/lib/game";
 
 const RESOURCES: Resource[] = ["lumber", "brick", "grain", "wool", "ore"];
 const resourceMeta: Record<Resource, { label: string; color: string }> = {
@@ -191,7 +192,7 @@ function turnPrompt(game: PublicState, mode: BuildMode, buying: boolean) {
   if (active?.id !== game.me) return active?.away ? "Away, so their turn passes soon" : game.mustMoveRobber ? "Moving the raider" : game.stage === "setup" ? `Placing a ${game.setupPending}` : game.stage === "roll" ? "About to roll" : "Building and trading";
   if (game.mustMoveRobber) return "Pick a tile for the raider";
   if (game.stage === "setup") return game.setupPending === "settlement" ? "Pick a circled corner for your settlement" : "Pick a marked edge for your road";
-  if (buying) return "Buy a progress card?";
+  if (buying) return "Buy a card?";
   if (mode === "road") return game.freeRoads ? `Pick a marked edge · ${game.freeRoads} free` : "Pick a marked edge for your road";
   if (mode) return mode === "city" ? "Pick a settlement to upgrade" : "Pick a circled corner";
   return game.stage === "roll" ? "Roll to start your turn" : "Build, trade, or end your turn";
@@ -226,6 +227,15 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
   const [counterId, setCounterId] = useState<string | null>(null);
   const [discardReceipt, setDiscardReceipt] = useState<Inventory | null>(null);
   const discardLock = useRef(false);
+  // On phones the chat is behind a button, so the button says when someone has spoken.
+  const met = useRef<Set<string> | null>(null), [unread, setUnread] = useState(0);
+  if (!met.current) { met.current = new Set(); newMessages(met.current, game.log, game.me); }
+  useEffect(() => { const added = newMessages(met.current!, game.log, game.me); if (social || !compact) setUnread(0); else if (added) setUnread(count => count + added); }, [game.log, social, compact]);
+  const [dock, setDock] = useState<HTMLElement | null>(null);
+  // Offers carry the host's time. Players' clocks can differ, so count from when this update arrived.
+  const skew = useMemo(() => game.now ? Date.now() - game.now : 0, [game]);
+  const [openOffer, setOpenOffer] = useState(() => nextOpenOffer([], game, null)), seenOffers = useRef(game.offers);
+  useEffect(() => { const before = seenOffers.current; seenOffers.current = game.offers; setOpenOffer(open => nextOpenOffer(before, game, open, panel === "trade")); }, [game.offers]);
   const owed = game.pendingDiscards?.[game.me] || 0;
   const waitingDiscards = Object.keys(game.pendingDiscards || {}).length > 0;
   const discardOpen = owed > 0 && !settling || discardReceipt !== null;
@@ -266,7 +276,7 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
   };
   const counterTrade = (offer: PublicState["offers"][number]) => {
     setSocial(false); clearMode(); setOfferGive({...offer.receive}); setOfferReceive({...offer.give});
-    setCounterId(offer.id); setPanel("trade");
+    setCounterId(offer.id); setPanel("trade"); setOpenOffer(null);
   };
   const move = async (kind: "tile" | "vertex" | "edge", id: string) => {
     if (!myTurn || busy || waitingDiscards) return;
@@ -286,20 +296,24 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
   const copyInvite = async () => { try { await navigator.clipboard.writeText(location.href); setNotice({text:"Invite link copied"}); } catch { setNotice({text:`Room code: ${game.code}`}); } };
   const canRoll = myTurn && game.stage === "roll" && !game.mustMoveRobber && !game.freeRoads;
   const canEnd = myTurn && game.stage === "action" && !game.mustMoveRobber && !waitingDiscards;
-  // Seats run clockwise from the player after you, so you are always last: nearest your own hand.
+  // Seats follow the order of turns, starting with the player after you, so you are always last: nearest your own hand.
   const seat = game.players.findIndex(p=>p.id===game.me), seats = [...game.players.slice(seat+1),...game.players.slice(0,seat+1)];
-  const players = <PlayerSeats game={game} seats={seats} held={held}/>, bank = <BankRow game={game}/>;
+  const players = <PlayerSeats game={game} seats={seats} held={held} offers={compact} open={openOffer} show={setOpenOffer}/>, bank = <BankRow game={game}/>;
   const chat = <section className="table-chat" aria-label="Game log and chat"><TableLog game={game}/><form className="table-compose" onSubmit={e => { e.preventDefault(); sendChat(); }}><input aria-label="Table chat" value={chatText} onChange={e => setChatText(e.target.value)} placeholder="Say something…" maxLength={220}/><button aria-label="Send message" disabled={!chatText.trim() || busy}><Send/></button></form></section>;
   const trading = panel === "trade" && !discardOpen && !watching, spectators = game.spectators || [];
   const selecting = !!mode && !(game.freeRoads > 0);
   const cue = settling ? "" : turnCue(game,mode), prompt = turnPrompt(game,mode,buying);
+  const clock = seconds > 0 && !waitingDiscards && <TurnTimer started={turnStarted} seconds={seconds}/>;
+  // On phones whatever has to be answered takes the place of the turn banner, so it never lies over the island.
+  const inDock = (what: ReactNode) => compact && dock ? createPortal(what, dock) : what;
+  const awayNotice = me.away && game.status === "playing" && <div className="away-notice" role="status"><Hourglass/><span><b>You are marked away</b><small>Your turns pass after {AWAY_SECONDS} seconds.</small></span><button disabled={busy} onClick={() => void act("back")}>I'm back</button></div>;
   return <main ref={table} className={`table-shell ${trading ? "is-trading" : ""} ${watching ? "is-watching" : ""}`} style={{"--me":me.color} as any}>
     <div className="table-sea" inert={discardOpen}>
       <SeaWaves/>
-      <BoardView board={game.board!} game={game} onSelect={move} interactive={myTurn && !settling && !waitingDiscards && !busy && game.status === "playing"} buildMode={mode} lit={lit} fresh={fresh}/>
-      <TradeOffers game={game} act={act} busy={busy} onCounter={counterTrade}/>
-      <DiceTray dice={game.dice} roll={roll}/>
-      {me.away && game.status === "playing" && <div className="away-notice" role="status"><Hourglass/><span><b>You are marked away</b><small>Your turns pass after {AWAY_SECONDS} seconds.</small></span><button disabled={busy} onClick={() => void act("back")}>I'm back</button></div>}
+      <BoardView board={game.board!} game={game} onSelect={move} interactive={myTurn && !settling && !waitingDiscards && !busy && game.status === "playing"} buildMode={mode} lit={lit} fresh={fresh} dock={dock} clock={clock}/>
+      <TradeOffers game={game} act={act} busy={busy} onCounter={counterTrade} compact={compact} skew={skew} open={openOffer} show={setOpenOffer} dock={buying || selecting || game.mustMoveRobber ? null : dock} clock={clock}/>
+      <DiceTray dice={game.dice} latest={game.lastRoll?.dice||game.dice} roll={roll}/>
+      {inDock(awayNotice)}
     </div>
     <AccessiblePopover.Root open={menu} onOpenChange={setMenu}>
     <nav className="table-tools" aria-label="Table" inert={discardOpen}>
@@ -316,10 +330,10 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
       <button onClick={() => { setPanel("rules"); setMenu(false); }}><BookOpen/>How to play</button><button onClick={leave}><DoorOpen/>{preview ? "Main menu" : watching ? "Stop watching" : "Leave table"}</button>
     </AccessiblePopover.Content></AccessiblePopover.Portal>
     </AccessiblePopover.Root>
-    {compact ? <header className="table-top" inert={discardOpen}>{bank}<button className="round-control social-toggle" aria-label="Log and chat" title="Log and chat" aria-expanded={social} onClick={() => setSocial(!social)}><MessageCircle/></button>{players}</header>
+    {compact ? <header className="table-top" inert={discardOpen}>{bank}<button className="round-control social-toggle" aria-label={unread ? `Log and chat, ${unread} new ${unread === 1 ? "message" : "messages"}` : "Log and chat"} title="Log and chat" aria-expanded={social} onClick={() => setSocial(!social)}><MessageCircle/><span className="sr-only" role="status">{unread > 0 && `${unread} new chat ${unread === 1 ? "message" : "messages"}`}</span>{unread > 0 && <b className="chat-badge" key={unread} aria-hidden="true">{unread > 9 ? "9+" : unread}</b>}</button>{players}</header>
       : <aside className="table-side" aria-label="Log, bank and players" inert={discardOpen}>{chat}{bank}{players}</aside>}
     <footer className="table-tray" inert={discardOpen}>
-      {trading && <TradePanel game={game} me={me} offerGive={offerGive} offerReceive={offerReceive} setOfferGive={setOfferGive} setOfferReceive={setOfferReceive} counterOfferId={counterId} act={async(type:string,data:any)=>{const ok=await act(type,data);if(ok&&type==="offerTrade")setNotice({text:myTurn?"Offer sent to the table":`Offer sent to ${active?.name}`});return ok;}} busy={busy} close={()=>setPanel(current=>current==="trade"?null:current)}/>}
+      {trading && <TradePanel game={game} me={me} skew={skew} offerGive={offerGive} offerReceive={offerReceive} setOfferGive={setOfferGive} setOfferReceive={setOfferReceive} counterOfferId={counterId} act={async(type:string,data:any)=>{const ok=await act(type,data);if(ok&&type==="offerTrade")setNotice({text:myTurn?"Offer sent to the table":`Offer sent to ${active?.name}`});return ok;}} busy={busy} close={()=>setPanel(current=>current==="trade"?null:current)}/>}
       <div className={`turn-ribbon ${myTurn ? "mine" : ""}`} key={active?.id} style={{"--player":active?.color} as any}>
         <span className={`turn-cue ${cue || "none"}`} key={prompt} aria-hidden="true">{cue==="board"?<ArrowUp/>:cue==="buttons"?<ArrowDown/>:<Hourglass/>}</span>
         <span className="turn-text" role="status"><b>{myTurn ? "Your turn" : `${active?.name}'s turn`}</b><small>{prompt}</small></span>
@@ -327,6 +341,7 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
         {(buying || selecting) && <button className="ribbon-no" onClick={clearMode} aria-label="Cancel"><X/>Cancel</button>}
         {seconds > 0 && !waitingDiscards && <TurnTimer started={turnStarted} seconds={seconds}/>}
       </div>
+      <div className="confirm-dock" ref={setDock}/>
       {watching ? <div className="watch-bar"><Eye/><span><b>You are watching</b><small>Everyone's cards stay hidden. You can chat.</small></span><button className="secondary" onClick={leave}><DoorOpen/>Leave</button></div> : <>
       <ResourceHand limit={discardLimit(game)} key={game.me} resources={me.resources} held={held} progress={me.devCardCount} cards={[...me.devCards,...Array(me.victoryCards).fill("victory")]} onTrade={giveCard} onProgress={()=>{clearMode();setPanel("cards");}}/>
       <div className="action-bar" role="group" aria-label="Actions">
@@ -363,13 +378,15 @@ function SoundControl() {
     <input type="range" min={0} max={100} step={5} aria-label="Sound volume" value={audible ? Math.round(volume * 100) : 0} onChange={event => setVolume(Number(event.target.value) / 100)}/>
   </div>;
 }
-function PlayerSeats({game,seats,held}:{game:PublicState;seats:PublicState["players"];held:Held}) {
+/** On phones a player's offer hangs on their seat, so any number of offers leaves the island clear. */
+function PlayerSeats({game,seats,held,offers,open,show}:{game:PublicState;seats:PublicState["players"];held:Held;offers:boolean;open:string|null;show:(offer:string|null)=>void}) {
   const roads=useMemo(()=>Object.fromEntries(game.players.map(p=>[p.id,roadLength(game,p.id)])),[game]);
   const active=game.players[game.turnIndex],limit=discardLimit(game);
   return <div className="table-players" data-count={seats.length}>{seats.map(p=>{
-    const cards=Math.max(0,p.resourceCount-(held.players[p.id]||0)), progress=Math.max(0,p.devCardCount-(held.decks[p.id]||0)), points=scoreOf(game,p.id)-(p.id===game.me?held.cards.filter(card=>card==="victory").length:0), discard=game.pendingDiscards?.[p.id];
+    const cards=Math.max(0,p.resourceCount-(held.players[p.id]||0)), progress=Math.max(0,p.devCardCount-(held.decks[p.id]||0)), secret=game.status==="finished"?0:p.victoryCards, points=scoreOf(game,p.id)-secret, mine=p.id===game.me?Math.max(0,secret-held.cards.filter(card=>card==="victory").length):0, discard=game.pendingDiscards?.[p.id], offer=offers?game.offers.find(o=>o.from===p.id):undefined;
+    const score=mine?`${points} points everyone can see, and ${mine} only you know about, of ${game.settings.targetPoints}`:`${points} of ${game.settings.targetPoints} points`;
     return <div className={`table-player ${p.id===active?.id?"current":""} ${p.id===game.me?"me":""} ${p.away?"away":""}`} key={p.id} data-player={p.id} style={{"--player":p.color} as any}>
-      <span className="player-badge"><span className="avatar" style={{background:p.color}}>{p.name[0]}<i className={p.connected?"online":"offline"}/></span><b className="player-points" title={`${points} of ${game.settings.targetPoints} points`} aria-label={`${points} of ${game.settings.targetPoints} points`}>{points}</b></span>
+      <span className="player-badge"><span className="avatar" style={{background:p.color}}>{p.name[0]}<i className={p.connected?"online":"offline"}/></span><b className="player-points" title={score} aria-label={score}>{points}{mine>0&&<i>+{mine}</i>}</b></span>
       <div className="player-info"><strong><span>{p.name}</span>{p.id===game.me&&<small>you</small>}{p.away&&<small className="away-tag">Away</small>}</strong>
         {discard?<span className="player-discarding"><Layers/>Discarding {discard}</span>:<span className="player-stats">
           <i className={cards>limit?"stat risk":"stat"} title={cards>limit?`${cards} resource cards: a 7 costs half`:`${cards} resource cards`} aria-label={`${cards} resource cards`}><Layers/>{cards}</i>
@@ -378,8 +395,16 @@ function PlayerSeats({game,seats,held}:{game:PublicState;seats:PublicState["play
           <i className={`stat award ${game.longestRoadOwner===p.id?"held":""}`} title={`Longest route ${roads[p.id]}${game.longestRoadOwner===p.id?", longest road +2":""}`} aria-label={`Longest route ${roads[p.id]}${game.longestRoadOwner===p.id?", longest road":""}`}><Route/>{roads[p.id]}</i>
         </span>}
       </div>
+      {offer&&<SeatOffer key={offer.id} game={game} offer={offer} open={open===offer.id} show={show}/>}
     </div>;
   })}</div>;
+}
+
+const OFFER_ROLES = { mine: "waiting for answers", taken: "accepted, choose who to trade with", ask: "waiting for your answer", short: "you do not have those cards", yes: "you accepted", no: "you declined", look: "for another player" };
+const roleMark = (role: ReturnType<typeof offerRole>) => role === "yes" || role === "taken" ? <Check/> : role === "no" ? <X/> : <Trade/>;
+function SeatOffer({game,offer,open,show}:{game:PublicState;offer:PublicState["offers"][number];open:boolean;show:(offer:string|null)=>void}) {
+  const role=offerRole(game,offer), from=game.players.find(p=>p.id===offer.from)!;
+  return <button className={`seat-offer ${role}`} aria-expanded={open} aria-label={`${offer.from===game.me?"Your offer":`Offer from ${from.name}`}: ${OFFER_ROLES[role]}`} onClick={()=>show(open?null:offer.id)}><i>{roleMark(role)}</i></button>;
 }
 
 function BankRow({game}:{game:PublicState}) {
@@ -488,7 +513,7 @@ export function BoardShowcase() {
       const next = structuredClone(gameRef.current);
       if (type === "previewSeven") {
         if (Object.keys(next.pendingDiscards || {}).length) return false;
-        next.dice = [3,4]; next.stage = "action"; resolveSeven(next as unknown as GameState);
+        next.dice = [3,4]; next.lastRoll = { count: (next.lastRoll?.count || 0) + 1, dice: [3,4] }; next.stage = "action"; resolveSeven(next as unknown as GameState);
       } else if (type !== "previewNextDiscard") applyAction(next as unknown as GameState, next.me, type, data);
       if (type === "previewNextDiscard" || type === "previewSeven" || type === "roll") next.me = next.pendingDiscards?.[next.me] ? next.me : Object.keys(next.pendingDiscards || {})[0] || next.players[next.turnIndex].id;
       if (type === "endTurn") next.me = next.players[next.turnIndex].id;
@@ -584,8 +609,8 @@ function KenneyDie({ n }: { n: number }) {
 }
 
 /** The dice are thrown from the roll button and settle beside it. The last roll stays, dimmed, until the next one. */
-function DiceTray({dice,roll}:{dice:[number,number]|null;roll:number}) {
-  const last=useRef(dice);if(dice)last.current=dice;
+function DiceTray({dice,latest,roll}:{dice:[number,number]|null;latest:[number,number]|null;roll:number}) {
+  const last=useRef(latest);if(latest)last.current=latest;
   const [tumble,setTumble]=useState<[number,number]|null>(null),seen=useRef(roll);
   useLayoutEffect(()=>{
     if(roll===seen.current)return;
@@ -721,29 +746,49 @@ function AwardNews({ game }: { game: PublicState }) {
     </article>;
   })}</div>;
 }
-/** Every open offer, for everyone. Only those who may answer get buttons, and an answer can be changed until time runs out. */
-function TradeOffers({ game, act, onCounter, busy }: { game: PublicState; act: TableAction; busy:boolean; onCounter:(offer:PublicState["offers"][number])=>void }) {
+/** Every offer, for everyone. One is open; the others are a line each, or on phones a mark on the player's seat. Only those who may answer get buttons, and an answer can be changed until time runs out. */
+function TradeOffers({ game, act, onCounter, busy, compact, skew, open: shown, show, dock, clock }: { dock?:HTMLElement|null; clock?:ReactNode; game: PublicState; act: TableAction; busy:boolean; onCounter:(offer:PublicState["offers"][number])=>void; compact:boolean; skew:number; open:string|null; show:(offer:string|null)=>void }) {
   const me = game.players.find(p=>p.id===game.me), active=game.players[game.turnIndex], find=(id?:string|null)=>game.players.find(p=>p.id===id);
-  // Offers carry the host's time. Players' clocks can differ, so count from when this update arrived.
-  const skew = useMemo(()=>game.now?Date.now()-game.now:0,[game]), [now,setNow]=useState(Date.now);
+  const [now,setNow]=useState(Date.now);
   useEffect(()=>{if(!game.offers.length)return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),500);return()=>clearInterval(timer);},[game.offers]);
   const trading=game.stage==="action"&&!game.mustMoveRobber;
   return <div className="table-offers">{game.offers.map(o => {
     const left=o.createdAt+skew+OFFER_MS-now, from=find(o.from);
     if(left<=0||!from)return null;
-    const mine=o.from===game.me, asked=game.players.filter(p=>p.id!==o.from&&(!p.away||p.id===game.me)&&(o.target?p.id===o.target:true)), accepted=o.acceptedBy||[], rejected=o.rejectedBy||[];
+    const mine=o.from===game.me, asked=askedFor(game,o), accepted=o.acceptedBy||[], rejected=o.rejectedBy||[];
     const forMe=!!me&&asked.some(p=>p.id===me.id), final=active?.id===game.me, yes=accepted.includes(game.me), no=rejected.includes(game.me);
     const missing=forMe?RESOURCES.filter(r=>me.resources[r]<o.receive[r]):[], open=trading&&!busy, choose=mine&&final;
     const title=mine?o.target?`You offer ${find(o.target)?.name}`:"Your offer":o.target&&!forMe?`${from.name} offers ${find(o.target)?.name}`:`${from.name} offers`;
+    if(o.id!==shown){
+      if(compact)return null;
+      const role=offerRole(game,o);
+      return <button className={`offer-row ${role}`} key={o.id} style={{"--player":from.color} as any} aria-expanded={false} aria-label={`${title}: ${OFFER_ROLES[role]}. ${mine||forMe?"You get":"Wants"} ${inventoryText(forMe?o.give:o.receive)}, ${mine||forMe?"you give":"gives"} ${inventoryText(forMe?o.receive:o.give)}`} title="Show this offer" onClick={()=>show(o.id)}>
+        <span className="avatar" style={{background:from.color}}>{from.name[0]}</span><ArrowDown className="get"/><ResourceBundle inventory={forMe?o.give:o.receive}/><ArrowUp className="give"/><ResourceBundle inventory={forMe?o.receive:o.give}/>{role!=="ask"&&role!=="mine"&&role!=="look"&&role!=="short"&&<i className="row-mark">{roleMark(role)}</i>}
+      </button>;
+    }
+    const answer=async(type:string)=>{if(await act(type,{offer:o.id}))show(null);}, takers=accepted.map(id=>find(id)).filter(p=>!!p);
     const waiting=asked.filter(p=>!(choose&&accepted.includes(p.id))&&!(forMe&&asked.length===1));
+    const giving=forMe?o.receive:o.give, getting=forMe?o.give:o.receive, seconds=Math.ceil(left/1000);
+    const actions=forMe&&<div className="offer-actions"><button className="yes" data-own-sound={final||undefined} title={missing.length?"You do not have those cards":"Accept trade"} aria-label="Accept trade" aria-pressed={yes} disabled={!open||yes||missing.length>0} onClick={()=>void answer("acceptTrade")}><Check/><span>{yes?"Accepted":"Accept"}</span></button><button className="edit" title="Change the offer" aria-label="Counteroffer" disabled={!open} onClick={()=>onCounter(o)}><Pencil/><span>Change</span></button><button className="no" title="Decline trade" aria-label="Decline trade" aria-pressed={no} disabled={busy||no} onClick={()=>void answer("rejectTrade")}><X/><span>{no?"Declined":"Decline"}</span></button></div>;
+    const replies=waiting.length>0&&<div className="offer-replies">{waiting.map(p=>{const said=accepted.includes(p.id)?"accepted":rejected.includes(p.id)?"declined":"thinking";return <span key={p.id} className={said} title={`${p.name}: ${said}`} aria-label={`${p.name}: ${said}`}><i style={{background:p.color}}>{p.name[0]}</i>{said==="accepted"?<Check/>:said==="declined"?<X/>:null}</span>;})}</div>;
+    if(compact)return dock?createPortal(<article className={`table-offer ${no?"declined":""}`} key={o.id} style={{"--player":from.color,"--left":left/OFFER_MS} as any} aria-label={`${title}, ${seconds} seconds left`}>
+      <span className="dock-from"><span className="avatar" style={{background:from.color}}>{from.name[0]}</span>{clock}</span>
+      <span className="dock-cards"><span className="offer-line get"><ArrowDown aria-label={mine||forMe?"You get":"Wants"}/><ResourceBundle inventory={getting}/></span><span className="offer-line give"><ArrowUp aria-label={mine||forMe?"You give":"Gives"}/><ResourceBundle inventory={giving}/></span></span>
+      {actions||<div className="dock-answers">{choose&&takers.map(p=><button key={p.id} className="offer-take" data-own-sound disabled={!open} title={`Trade with ${p.name}`} aria-label={`Trade with ${p.name}`} onClick={()=>act("confirmTrade",{offer:o.id,player:p.id})}><i style={{background:p.color}}>{p.name[0]}</i><Check/></button>)}{replies}</div>}
+      {mine&&<button className="offer-withdraw" disabled={busy} aria-label="Withdraw offer" onClick={()=>act("cancelTrade",{offer:o.id})}><X/>Withdraw</button>}
+      <button className="dock-hide" title="Hide this offer" aria-label="Hide this offer" onClick={()=>show(null)}><Minus/></button>
+      <span className="sr-only" role="status">{forMe&&yes?`You accepted. ${from.name} picks who to trade with.`:missing.length?`You have no spare ${missing.map(r=>resourceMeta[r].label).join(" or ")}`:""}</span>
+      <i className="offer-time" aria-hidden="true"/>
+    </article>,dock,o.id):null;
     return <article className={`table-offer ${mine?"mine":""} ${no?"declined":""} ${!mine&&!forMe?"onlooking":""}`} key={o.id} style={{"--player":from.color,"--left":left/OFFER_MS} as any} aria-label={title}>
-      <header><span className="avatar" style={{background:from.color}}>{from.name[0]}</span><b>{title}</b><span className={"offer-clock"+(left<=10_000?" low":"")} aria-label={`${Math.ceil(left/1000)} seconds left`}>{Math.ceil(left/1000)}</span>{mine && <button disabled={busy} className="round-control" title="Withdraw offer" aria-label="Withdraw offer" onClick={()=>act("cancelTrade",{offer:o.id})}><X/></button>}</header>
+      <header><span className="avatar" style={{background:from.color}}>{from.name[0]}</span><b>{title}</b><span className={"offer-clock"+(left<=10_000?" low":"")} aria-label={`${Math.ceil(left/1000)} seconds left`}>{Math.ceil(left/1000)}</span><button className="round-control" title="Hide this offer" aria-label="Hide this offer" onClick={()=>show(null)}><Minus/></button></header>
       <div className="offer-line get"><ArrowDown/><small>{mine||forMe?"You get":"Wants"}</small><ResourceBundle inventory={forMe?o.give:o.receive}/></div>
       <div className="offer-line give"><ArrowUp/><small>{mine||forMe?"You give":"Gives"}</small><ResourceBundle inventory={forMe?o.receive:o.give}/></div>
-      {choose&&accepted.map(id=>find(id)).filter(p=>!!p).map(p=><button key={p.id} className="offer-take" data-own-sound disabled={!open} onClick={()=>act("confirmTrade",{offer:o.id,player:p.id})}><i style={{background:p.color}}>{p.name[0]}</i><span>Trade with {p.name}</span><Check/></button>)}
-      {waiting.length>0&&<div className="offer-replies">{waiting.map(p=>{const said=accepted.includes(p.id)?"accepted":rejected.includes(p.id)?"declined":"thinking";return <span key={p.id} className={said} title={`${p.name}: ${said}`} aria-label={`${p.name}: ${said}`}><i style={{background:p.color}}>{p.name[0]}</i>{said==="accepted"?<Check/>:said==="declined"?<X/>:"…"}</span>;})}</div>}
+      {choose&&takers.length>0&&<div className={`offer-takers ${takers.length>2?"many":""}`}>{takers.length>2&&<small>Pick who to trade with</small>}{takers.map(p=><button key={p.id} className="offer-take" data-own-sound disabled={!open} title={`Trade with ${p.name}`} aria-label={`Trade with ${p.name}`} onClick={()=>act("confirmTrade",{offer:o.id,player:p.id})}><i style={{background:p.color}}>{p.name[0]}</i>{takers.length<3&&<span>Trade with {p.name}</span>}<Check/></button>)}</div>}
+      {replies}
       {forMe&&yes&&<small className="offer-waiting" role="status">You accepted. {from.name} picks who to trade with.</small>}
-      {forMe&&<div className="offer-actions"><button className="yes" data-own-sound={final||undefined} title={missing.length?"You do not have those cards":"Accept trade"} aria-label="Accept trade" aria-pressed={yes} disabled={!open||yes||missing.length>0} onClick={()=>act("acceptTrade",{offer:o.id})}><Check/><span>{yes?"Accepted":"Accept"}</span></button><button className="edit" title="Change the offer" aria-label="Counteroffer" disabled={!open} onClick={()=>onCounter(o)}><Pencil/><span>Change</span></button><button className="no" title="Decline trade" aria-label="Decline trade" aria-pressed={no} disabled={busy||no} onClick={()=>act("rejectTrade",{offer:o.id})}><X/><span>{no?"Declined":"Decline"}</span></button></div>}
+      {actions}
+      {mine&&<button className="offer-withdraw" disabled={busy} onClick={()=>act("cancelTrade",{offer:o.id})}><X/>Withdraw offer</button>}
       {missing.length>0&&<small className="offer-missing">You have no spare {missing.map(r=>resourceMeta[r].label).join(" or ")}</small>}
       <i className="offer-time" aria-hidden="true"/>
     </article>;
@@ -776,7 +821,7 @@ function TerrainArt({ terrain, x, y, scale = 1 }: {terrain:Board["tiles"][number
   </g>;
 }
 
-function BoardView({ board, game, onSelect, interactive, buildMode, lit = [], fresh = [] }: { board: Board; game: PublicState; onSelect: (k:"tile"|"vertex"|"edge", id:string)=>void; interactive:boolean; buildMode: BuildMode; lit?: string[]; fresh?: string[] }) {
+function BoardView({ board, game, onSelect, interactive, buildMode, lit = [], fresh = [], dock, clock }: { dock?: HTMLElement | null; clock?: ReactNode; board: Board; game: PublicState; onSelect: (k:"tile"|"vertex"|"edge", id:string)=>void; interactive:boolean; buildMode: BuildMode; lit?: string[]; fresh?: string[] }) {
   const vertices = new Map(board.vertices.map(v => [v.id, v])), centerX = board.width / 2, centerY = board.height / 2;
   const wantsRoad = game.stage === "setup" ? game.setupPending === "road" : buildMode === "road";
   const compact=useCompactLayout(), camera=useBoardCamera(board.width,board.height);
@@ -833,13 +878,14 @@ function BoardView({ board, game, onSelect, interactive, buildMode, lit = [], fr
   </svg>
   {/* Boats rock on a layer of their own, so the board under them is not redrawn. */}
   <svg className={"boats"+(choosing?" passive":"")} data-map-size={board.tiles.length} viewBox={camera.viewBox} role="group" aria-label="Harbors">{harbors.map(({port,x,y,owned,label},i)=><g key={port.edge} className={"harbor harbor-"+port.kind+(owned?" owned":"")} transform={`translate(${x} ${y})`}>
-    <g className="harbor-marker" tabIndex={0} role="button" aria-label={label} onClick={()=>showPort(port.edge)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();showPort(port.edge);}}}><rect className="harbor-hitbox" x="-22" y="-32" width="56" height="50"/><g className="harbor-boat" style={{"--i":i} as any}><path className="harbor-hull" d="M-21 5Q0 18 21 5L16 15H-16Z"/><path className="harbor-sail" d="M-2 3V-23L14 1Z"/><line className="harbor-mast" x1="-2" y1="-25" x2="-2" y2="7"/></g><circle className="harbor-badge" cx="18" cy="-15" r="16"/><text className="harbor-ratio" x="18" y="-18">{port.kind==="any"?"3:1":"2:1"}</text>{port.kind==="any"?<text className="harbor-any" x="18" y="-7">↔</text>:<g transform="translate(18 -7) scale(.22)" className="harbor-resource"><ResourceSymbol resource={port.kind}/></g>}</g></g>)}</svg></div>{candidateLegal && <div className="board-confirm" role="group" aria-label="Confirm board placement"><button className="round-control" aria-label="Cancel placement" onClick={()=>setCandidate(null)}><X/></button><button className="primary" data-own-sound onClick={()=>{const chosen=candidate!;setCandidate(null);onSelect(chosen.kind,chosen.id);}}><Check/><span>Confirm<small>{selectionLabel}</small></span></button></div>}{shownPort && <div className="board-port-info" role="status"><Anchor/><span>{shownPort.label}</span><button className="round-control" aria-label="Close harbor information" onClick={()=>setPortInfo(null)}><X/></button></div>}</>;
+    <g className="harbor-marker" tabIndex={0} role="button" aria-label={label} onClick={()=>showPort(port.edge)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();showPort(port.edge);}}}><rect className="harbor-hitbox" x="-22" y="-32" width="56" height="50"/><g className="harbor-boat" style={{"--i":i} as any}><path className="harbor-hull" d="M-21 5Q0 18 21 5L16 15H-16Z"/><path className="harbor-sail" d="M-2 3V-23L14 1Z"/><line className="harbor-mast" x1="-2" y1="-25" x2="-2" y2="7"/></g><circle className="harbor-badge" cx="18" cy="-15" r="16"/><text className="harbor-ratio" x="18" y="-18">{port.kind==="any"?"3:1":"2:1"}</text>{port.kind==="any"?<text className="harbor-any" x="18" y="-7">↔</text>:<g transform="translate(18 -7) scale(.22)" className="harbor-resource"><ResourceSymbol resource={port.kind}/></g>}</g></g>)}</svg></div>{/* It takes the place of the turn banner, under the thumb, so no spot on the island is ever covered. */}
+  {candidateLegal && dock && createPortal(<div className="board-confirm" role="group" aria-label="Confirm board placement"><span role="status"><b>{selectionLabel}?</b></span>{clock}<button className="ribbon-no" aria-label="Cancel placement" onClick={()=>setCandidate(null)}><X/></button><button className="ribbon-yes" data-own-sound onClick={()=>{const chosen=candidate!;setCandidate(null);onSelect(chosen.kind,chosen.id);}}><Check/>Confirm</button></div>, dock)}{shownPort && (compact && dock ? createPortal(<div className="board-port-info" role="status"><Anchor/><span>{shownPort.label}</span>{compact&&clock}<button className="round-control" aria-label="Close harbor information" onClick={()=>setPortInfo(null)}><X/></button></div>, dock) : <div className="board-port-info" role="status"><Anchor/><span>{shownPort.label}</span><button className="round-control" aria-label="Close harbor information" onClick={()=>setPortInfo(null)}><X/></button></div>)}</>;
 }
 
 const raiderSpot=(tile:Board["tiles"][number],unit="")=>`translate(${tile.x+(tile.number?22:0)}${unit},${tile.y-(tile.number?6:0)}${unit})`;
 function RaiderPiece(){return <><ellipse cy="19" rx="16" ry="5" className="raider-shadow"/><g className="raider-body"><path d="M0-22C-8-22-10-13-6-8-12-1-13 12-13 18h26c0-6-1-19-7-26C10-13 8-22 0-22Z"/><circle cx="-3" cy="-13" r="1.700"/><circle cx="3" cy="-13" r="1.700"/></g></>;}
 function BuildingPiece({kind,color}:{kind:"settlement"|"city";color?:string}){return kind==="city"?<g className="building-piece city-piece"><rect x="-12" y="-5" width="23" height="15" rx="2" fill={color}/><path d="M-15-4 0-16 15-4Z" fill={color}/><rect x="5" y="-18" width="8" height="20" rx="1" fill={color}/><path d="M3-18 9-25 15-18Z" fill={color}/><rect className="piece-door" x="-4" y="2" width="6" height="8" rx="1"/></g>:<g className="building-piece settlement-piece"><rect x="-9" y="-3" width="18" height="13" rx="2" fill={color}/><path d="M-12-2 0-13 12-2Z" fill={color}/><rect className="piece-door" x="-3" y="3" width="6" height="7" rx="1"/></g>;}
-function TradePanel({ game, me, offerGive, offerReceive, setOfferGive, setOfferReceive, counterOfferId, act, busy, close }: any) {
+function TradePanel({ game, me, offerGive, offerReceive, setOfferGive, setOfferReceive, counterOfferId, act, busy, close, skew }: any) {
   const active = game.players[game.turnIndex], myTurn = active?.id === game.me;
   const {counter,canPost,reason,tradingStage}=tradeDraftState(game,offerGive,offerReceive,counterOfferId);
   const rates=Object.fromEntries(RESOURCES.map(r=>[r,harborRate(game,me.id,r)])) as Record<Resource,number>;
@@ -848,6 +894,8 @@ function TradePanel({ game, me, offerGive, offerReceive, setOfferGive, setOfferR
   // Speaks up only when the cards look like a bank trade: at least one full set.
   const bankHint=!myTurn||counter||!bank.earned||bank.ready?"":bank.uneven?`Bank: ${label(bank.uneven)} goes ${rates[bank.uneven]} at a time`:bank.soldOut?`The bank is short of ${label(bank.soldOut)}`:bank.wanted<bank.earned?`Bank: pick ${bank.earned-bank.wanted}${bank.wanted?" more":""} to get`:`Bank: these buy ${bank.earned}, you picked ${bank.wanted}`;
   const canBank=!counter&&tradingStage&&myTurn&&bank.ready;
+  const [,tick]=useState(0), wait=Math.ceil(offerWait(game,skew));
+  useEffect(()=>{if(!wait)return;const timer=setInterval(()=>tick(n=>n+1),200);return()=>clearInterval(timer);},[wait>0]);
   const root=useRef<HTMLElement>(null);
   useEffect(()=>{
     const previous=document.activeElement as HTMLElement;
@@ -861,9 +909,9 @@ function TradePanel({ game, me, offerGive, offerReceive, setOfferGive, setOfferR
       <TradeCardPicker way="get" title="You get" value={offerReceive} set={setOfferReceive} blocked={offerGive}/>
       <TradeCardPicker way="give" title="You give" value={offerGive} set={setOfferGive} limits={me.resources} blocked={offerReceive} rates={myTurn&&!counter?rates:undefined}/>
     </fieldset>
-    <div className="trade-bottom"><span className="trade-validation" role="status">{bankHint||reason}</span>
+    <div className="trade-bottom"><span className="trade-validation" role="status">{bankHint||reason||(wait?`You can offer again in ${wait} s`:"")}</span>
       {!counter&&myTurn&&<button className="trade-confirm bank" data-own-sound disabled={busy||!canBank} title="Swap with the bank straight away" onClick={async()=>{if(await act("bankTrade",{give:offerGive,receive:offerReceive}))done();}}><Landmark/>Bank{bank.earned>1&&` · get ${bank.earned}`}</button>}
-      <button className="trade-confirm players" disabled={busy||!canPost} onClick={async()=>{if(await act("offerTrade",{give:offerGive,receive:offerReceive,target:counter?.from||(myTurn?null:active.id)}))done();}}>{counter||!myTurn?<Send/>:<Users/>}{counter?"Send counteroffer":myTurn?"Offer to players":`Offer to ${active?.name}`}</button></div>
+      <button className="trade-confirm players" disabled={busy||!canPost||wait>0} onClick={async()=>{if(await act("offerTrade",{give:offerGive,receive:offerReceive,target:counter?.from||(myTurn?null:active.id)}))done();}}>{wait?<span className="offer-wait" aria-hidden="true">{wait}</span>:counter||!myTurn?<Send/>:<Users/>}{counter?"Send counteroffer":myTurn?"Offer to players":`Offer to ${active?.name}`}</button></div>
   </section>;
 }
 function TradeCardPicker({ way, title, value, set, limits, blocked, rates }: {way:"get"|"give";title:string;value:Inventory;set:React.Dispatch<React.SetStateAction<Inventory>>;limits?:Inventory;blocked:Inventory;rates?:Record<Resource,number>}) {
@@ -916,10 +964,10 @@ function RulesPanel({ close, game }: {close: () => void; game: PublicState}) {
       <p>Each player has 15 roads, 5 settlements, and 4 cities. Upgrading a settlement returns that piece to your supply. The small number on a button shows pieces remaining, and the tiny cards under its name light up once you hold them.</p>
     </>},
     {id:"trade", icon:<Trade/>, title:"Player offers & counteroffers", content:<>
-      <ol><li>Press Trade, or a card in your hand. The trade opens above your hand.</li><li>Tap cards in You get and You give to add them. Use − to take one back.</li><li>Press Offer to players. Offers appear over the sea, where others can accept, change or decline.</li><li>Everyone who accepts shows up on your offer. Press the player you want to trade with. Nothing changes hands until you do.</li></ol>
+      <ol><li>Press Trade, or a card in your hand. The trade opens above your hand.</li><li>Tap cards in You get and You give to add them. Use − to take one back.</li><li>Press Offer to players. Offers appear over the sea, one open at a time, where others can accept, change or decline. On a phone, a mark on a player’s card shows their offer: tap the card to open or hide it.</li><li>Everyone who accepts shows up on your offer. Press the player you want to trade with. Nothing changes hands until you do.</li></ol>
       <p>On someone else’s turn, press Trade to make an offer to them. Everyone can see it, but only they can answer, and their yes completes the trade.</p>
       <p>You can change your answer while an offer is up, even after declining. Offers do not reserve cards.</p>
-      <p>Both sides must contain cards, and the same resource cannot appear on both sides. You can only give cards you hold. A new offer replaces your previous offer. Offers close after {OFFER_MS/1000} seconds, at the end of the turn, or when their owner can no longer pay.</p>
+      <p>Both sides must contain cards, and the same resource cannot appear on both sides. You can only give cards you hold. A new offer replaces your previous offer, and there are {OFFER_WAIT_MS/1000} seconds between one offer and the next. Offers close after {OFFER_MS/1000} seconds, at the end of the turn, or when their owner can no longer pay.</p>
       <p>Every offer is written from your side: the green arrow is what you get, the red arrow is what you give.</p>
     </>},
     {id:"harbor", icon:<Anchor/>, title:"Harbors & supply exchanges", content:<>
@@ -950,7 +998,7 @@ function RulesPanel({ close, game }: {close: () => void; game: PublicState}) {
       <p>Share the room code to invite friends. Ownership transfers to another connected player when the owner leaves. A playing seat is retained so it can reconnect using the same browser.</p>
       <p>While reconnecting, game actions are locked until the last move is confirmed. Retry checks the connection; it does not repeat a purchase or build.</p>
       <p>{game.settings.turnTimer ? "The turn clock is " + game.settings.turnTimer + " seconds. Expired setup placements, rolls, raider moves, and discards are completed automatically; unused actions are skipped." : "Practice has no turn clock."} Disconnection is detected after roughly 90 seconds.</p>
-      <p>Someone who misses two turns in a row is marked away. Their pieces and cards stay, but they collect nothing new and each of their turns passes after {AWAY_SECONDS} seconds. Any play, or “I’m back”, brings them back at once.</p>
+      <p>Someone who misses a turn is marked away. Their pieces and cards stay, but they collect nothing new and each of their turns passes after {AWAY_SECONDS} seconds. Any play, or “I’m back”, brings them back at once.</p>
     </>},
     {id:"maps", icon:<Landmark/>, title:"Map sizes & house rules", content:<>
       <p>Sizes are recommendations, not restrictions. Cove has 19 land tiles; Island 24; Province 30; Realm 37; Dominion 44; Grand 52. All layouts are connected for roads: there are no ships or bridges.</p>

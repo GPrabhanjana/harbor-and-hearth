@@ -55,8 +55,9 @@ function eventBetween(prev: PublicState, next: PublicState, moves: Moves): Sound
   if (next.status === "finished") return prev.status === "finished" ? null : "win";
   if (next.status !== "playing") return null;
   if (awardsBetween(prev, next).some(change => change.owner)) return "award";
-  if (moves.rolled) return "dice";
   const turn = next.players[next.turnIndex]?.id === me && (prev.status !== "playing" || prev.players[prev.turnIndex]?.id !== me);
+  // The clock can roll for someone and pass the turn to you in one step. Then being called to the table matters more.
+  if (moves.rolled && !turn) return "dice";
   if (turn || next.pendingDiscards?.[me] && !prev.pendingDiscards?.[me]) return "turn";
   if (prev.robberTile && prev.robberTile !== next.robberTile) return "raider";
   if (moves.fresh.length) return "piece";
