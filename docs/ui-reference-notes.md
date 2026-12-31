@@ -55,9 +55,16 @@ The hand opens a place for a card only as the card sets off, and the other cards
 - The page never scrolls. Start, or the name of who is being waited for, stays at the bottom with one line saying what is missing. Settings that don't fit scroll inside their own box. (https://dx-playbook.toyota-europe.com/cds/modules/sticky-bottom-bar/; Colonist players reported a start button they couldn't reach: https://colonist.featureupvote.com/?tag=lobby)
 - Computers show settings in two columns, so they fit a 1280 by 720 screen. Phones show Players and Settings as two tabs.
 
+## Points to win and turn clock
+
+- Colonist lists turn timer, points to win and discard limit as separate room settings, and warns about very high targets. Its highest target has been 14 and 20 over the years. (https://colonist.io/patch-notes)
+- Ours is a slider from 7 to 14, with 10 as standard. Above 12 the lobby warns that the island can fill up first.
+- Both number settings are sliders with a notch per step and the exact number beside them, as Apple and Microsoft advise for a short row of whole numbers. The number follows the thumb and is saved on release. (https://developer.apple.com/design/human-interface-guidelines/sliders.md; https://learn.microsoft.com/en-ie/Windows/Win32/uxguide/ctrl-sliders)
+- Colonist's speeds are 30, 60 and 120 seconds. Ours are 60, 90, 120 and 180, with 90 as standard. There is no "off", so one idle player can't hold up the rest.
+
 ## Discard limit
 
-- Automatic: more than 7 cards with up to 4 players, 9 with 5 or 6, 11 with 7 or 8. The owner can set 5 to 20 instead. 7 is the standard rule. Players of Colonist asked for a higher limit in games of 7 or 8, but no published scale was found, so 9 and 11 are local choices. (https://colonist.featureupvote.com/suggestions/113232/option-to-hold-up-to-8-cards-instead-of-7-in-a-78-player-game-to-be-safe-from-di)
+- Automatic: more than 7 cards with up to 4 players, 9 with 5 or 6, 11 with 7 or 8. The owner can set 7 to 14 instead, by moving the slider. 7 is the standard rule. Players of Colonist asked for a higher limit in games of 7 or 8, but no published scale was found, so 9 and 11 are local choices. (https://colonist.featureupvote.com/suggestions/113232/option-to-hold-up-to-8-cards-instead-of-7-in-a-78-player-game-to-be-safe-from-di)
 
 ## Watching
 

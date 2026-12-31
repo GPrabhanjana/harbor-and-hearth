@@ -5,7 +5,10 @@ export type Terrain = Resource | "desert";
 export type MapSize = "compact" | "standard" | "expanded" | "large" | "vast" | "grand";
 export type MapStyle = "classic" | "balanced" | "wild";
 export type MapShape = "classic" | "lagoon" | "crescent" | "twin" | "crossroads" | "frontier";
-export type Variant = "classic" | "swift" | "generous";
+/** Points needed to win. 10 is the board game; an island can fill up before anyone gets much past 15. */
+export const TARGET_POINTS = { min: 7, max: 14, standard: 10 };
+/** Seconds a turn may take. Every game has a clock, so one idle player can't hold up the rest. */
+export const TURN_TIMERS = [60, 90, 120, 180], DEFAULT_TURN_TIMER = 90;
 
 export const RESOURCES: Resource[] = ["lumber", "brick", "grain", "wool", "ore"];
 export const COLORS = ["#f15b4a", "#40a6d9", "#f6bd45", "#7c5ce7", "#48ad77", "#ed7d31", "#d75fa7", "#708090"];
@@ -24,7 +27,7 @@ export type LogItem = { id: string; at: number; kind: "event" | "chat"; text: st
 /** Someone who arrived after the game began. They see what any opponent sees, and can chat. */
 export type Spectator = { id: string; token: string; name: string; lastSeen: number; connected: boolean; pace?: { left: number; at: number } };
 export type ResourceEvent = { id: string; playerId: string; reason: string; changes: Inventory; progress?: number; at: number };
-export type Settings = { maxPlayers: number; mapSize: MapSize; mapStyle: MapStyle; mapShape?: MapShape; variant: Variant; targetPoints: number; turnTimer: number; friendlyRobber: boolean; /** Cards you may hold when a 7 is rolled. 0 follows the number of players. */ discardLimit?: number };
+export type Settings = { maxPlayers: number; mapSize: MapSize; mapStyle: MapStyle; mapShape?: MapShape; targetPoints: number; turnTimer: number; friendlyRobber: boolean; /** Cards you may hold when a 7 is rolled. 0 follows the number of players. */ discardLimit?: number };
 export type GameState = { code: string; ownerId: string; status: "lobby" | "playing" | "finished"; createdAt: number; updatedAt: number; players: Player[]; settings: Settings; board: Board | null; buildings: Building[]; roads: Road[]; robberTile: string | null; turnIndex: number; stage: "setup" | "roll" | "action" | "finished"; setupOrder: string[]; setupIndex: number; setupPending: "settlement" | "road"; lastSetupVertex: string | null; dice: [number, number] | null; mustMoveRobber: boolean; pendingDiscards?: Record<string, number>; resourceEvents?: ResourceEvent[]; freeRoads: number; turnStartedAt: number; bank: Inventory; devDeck: string[]; offers: TradeOffer[]; longestRoadOwner: string | null; largestArmyOwner: string | null; winnerId: string | null; processedActions?: { id: string; actor: string; payload: string; token?: string }[]; positionSince?: number; discardsSince?: number; removedTokens?: string[]; spectators?: Spectator[]; log: LogItem[] };
 /** Bookkeeping for room-protocol.ts and rooms.ts that never leaves the server. */
 const SERVER_ONLY = ["processedActions", "positionSince", "discardsSince", "removedTokens"] as const;
@@ -70,7 +73,7 @@ function canPay(p: Player, cost: Partial<Inventory>) { return RESOURCES.every(r 
 function pay(state: GameState, p: Player, cost: Partial<Inventory>) { if (!canPay(p, cost)) throw new Error("You do not have the required resources"); for (const r of RESOURCES) { const n = cost[r] || 0; p.resources[r] -= n; state.bank[r] += n; } }
 
 /** More players means more rolls between your turns, so bigger tables may hold more. The owner can also set it. */
-export const DISCARD_LIMITS = { min: 5, max: 20 };
+export const DISCARD_LIMITS = { min: 7, max: 14 };
 export const automaticDiscardLimit = (players: number) => players <= 4 ? 7 : players <= 6 ? 9 : 11;
 export const discardLimit = (state: { settings: Settings; players: unknown[] }) => state.settings.discardLimit || automaticDiscardLimit(state.players.length);
 
@@ -80,7 +83,7 @@ export const openOffers = (offers: TradeOffer[], now = Date.now()) => offers.fil
 
 // Hex-corner graphs are bipartite: maximum independent set = vertices - maximum matching.
 // Count mutually non-adjacent inland corners, including space needed by later setup turns.
-export function startGame(state: GameState, actor: string) { if (state.ownerId !== actor) throw new Error("Only the room owner can start"); if (state.status !== "lobby") throw new Error("Game already started"); if (state.players.length < 2) throw new Error("At least 2 players are required"); const board = createBoard(state.settings.mapSize, state.code, state.settings.mapStyle || "balanced", state.settings.mapShape || "classic"); if (foundingCapacity(board) < state.players.length * 2) throw new Error("This island has too few inland starting spots for your crew. Choose a larger island or another shape."); state.board = board; const supply=resourceSupply(state.players.length); state.bank=Object.fromEntries(RESOURCES.map(r=>[r,supply])) as Inventory; state.devDeck=shuffle(scaledProgressDeck(state.players.length),crypto.randomUUID()); state.robberTile = state.board.tiles.find(t => t.terrain === "desert")!.id; const order = shuffle(state.players.map(p => p.id), state.code + "order"); state.setupOrder = [...order, ...[...order].reverse()]; state.setupIndex = 0; state.setupPending = "settlement"; state.lastSetupVertex = null; state.status = "playing"; state.stage = "setup"; state.turnIndex = state.players.findIndex(p => p.id === order[0]); state.turnStartedAt = Date.now(); if (state.settings.variant === "generous") for (const p of state.players) for (const r of RESOURCES) { p.resources[r]++; state.bank[r]--; } state.log.push(log(`${player(state, order[0]).name} begins the founding round.`)); }
+export function startGame(state: GameState, actor: string) { if (state.ownerId !== actor) throw new Error("Only the room owner can start"); if (state.status !== "lobby") throw new Error("Game already started"); if (state.players.length < 2) throw new Error("At least 2 players are required"); state.settings = validateSettings(state.settings); const board = createBoard(state.settings.mapSize, state.code, state.settings.mapStyle || "balanced", state.settings.mapShape || "classic"); if (foundingCapacity(board) < state.players.length * 2) throw new Error("This island has too few inland starting spots for your crew. Choose a larger island or another shape."); state.board = board; const supply=resourceSupply(state.players.length); state.bank=Object.fromEntries(RESOURCES.map(r=>[r,supply])) as Inventory; state.devDeck=shuffle(scaledProgressDeck(state.players.length),crypto.randomUUID()); state.robberTile = state.board.tiles.find(t => t.terrain === "desert")!.id; const order = shuffle(state.players.map(p => p.id), state.code + "order"); state.setupOrder = [...order, ...[...order].reverse()]; state.setupIndex = 0; state.setupPending = "settlement"; state.lastSetupVertex = null; state.status = "playing"; state.stage = "setup"; state.turnIndex = state.players.findIndex(p => p.id === order[0]); state.turnStartedAt = Date.now(); state.log.push(log(`${player(state, order[0]).name} begins the founding round.`)); }
 function validateSettlement(state: GameState, p: Player, vertexId: string, setup: boolean) {
   const v = vertex(state,vertexId);
   if (setup && v.tiles.length !== 3) throw new Error("Free starting settlements must be inland, where three land tiles meet");
@@ -206,7 +209,7 @@ function applyActionCore(state: GameState, actor: string, type: string, data: Re
   const p = player(state, actor); p.lastSeen = Date.now(); p.connected = true;
   if (type === "chat") { const text = String(data.text || "").trim().slice(0, 220); if (text) state.log.push(log(text, actor, "chat")); return; }
   if (type === "leave") { leaveRoom(state, actor); return; }
-  if (type === "updateSettings") { if (state.status !== "lobby" || state.ownerId !== actor) throw new Error("Only the owner can change lobby settings"); const settings=validateSettings({ ...state.settings, ...(state.settings.variant === "swift" && data.variant && data.variant !== "swift" ? { targetPoints: 10 } : {}), ...data }); state.settings = settings; return; }
+  if (type === "updateSettings") { if (state.status !== "lobby" || state.ownerId !== actor) throw new Error("Only the owner can change lobby settings"); state.settings = validateSettings({ ...state.settings, ...data }); return; }
   if (type === "removePlayer") { removePlayer(state, actor, String(data.player)); return; }
   if (type === "start") { startGame(state, actor); return; }
   if (state.status !== "playing") throw new Error("The game is not active");
@@ -317,7 +320,7 @@ function sanitizeInventory(input: any): Inventory {
   for(const r of RESOURCES){const n=input[r]??0;if(typeof n!=="number" || !Number.isSafeInteger(n) || n<0 || n>95)throw new Error("Invalid trade quantity");out[r]=n;}
   return out;
 }
-export function validateSettings(input: Partial<Settings>): Settings { const maxPlayers = 8, mapSize: MapSize = MAP_SIZE_KEYS.includes(input.mapSize as MapSize) ? input.mapSize as MapSize : "standard", mapStyle: MapStyle = ["classic", "balanced", "wild"].includes(String(input.mapStyle)) ? input.mapStyle as MapStyle : "balanced", mapShape: MapShape = MAP_SHAPE_KEYS.includes(input.mapShape as MapShape) ? input.mapShape as MapShape : "classic", variant: Variant = ["classic", "swift", "generous"].includes(String(input.variant)) ? input.variant as Variant : "classic"; return { maxPlayers, mapSize, mapStyle, mapShape, variant, targetPoints: variant === "swift" ? 8 : Math.max(6, Math.min(15, Number(input.targetPoints) || 10)), turnTimer: Math.max(0, Math.min(300, Number(input.turnTimer) || 0)), friendlyRobber: Boolean(input.friendlyRobber), discardLimit: Number(input.discardLimit) ? Math.max(DISCARD_LIMITS.min, Math.min(DISCARD_LIMITS.max, Math.round(Number(input.discardLimit)))) : 0 }; }
+export function validateSettings(input: Partial<Settings>): Settings { const maxPlayers = 8, mapSize: MapSize = MAP_SIZE_KEYS.includes(input.mapSize as MapSize) ? input.mapSize as MapSize : "standard", mapStyle: MapStyle = ["classic", "balanced", "wild"].includes(String(input.mapStyle)) ? input.mapStyle as MapStyle : "balanced", mapShape: MapShape = MAP_SHAPE_KEYS.includes(input.mapShape as MapShape) ? input.mapShape as MapShape : "classic", targetPoints = Math.max(TARGET_POINTS.min, Math.min(TARGET_POINTS.max, Math.round(Number(input.targetPoints)) || TARGET_POINTS.standard)); return { maxPlayers, mapSize, mapStyle, mapShape, targetPoints, turnTimer: TURN_TIMERS.includes(Number(input.turnTimer)) ? Number(input.turnTimer) : DEFAULT_TURN_TIMER, friendlyRobber: Boolean(input.friendlyRobber), discardLimit: Number(input.discardLimit) ? Math.max(DISCARD_LIMITS.min, Math.min(DISCARD_LIMITS.max, Math.round(Number(input.discardLimit)))) : 0 }; }
 function removePlayer(state: GameState, actor: string, id: string) {
   if (state.status !== "lobby" || state.ownerId !== actor) throw new Error("Only the owner can remove players, and only before the game starts");
   const target = state.players.find(p => p.id === id);
