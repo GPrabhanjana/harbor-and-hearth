@@ -1,4 +1,4 @@
-# Harbor & Hearth — adversarial review
+# Hearth & Harbor — adversarial review
 Subsequent map redesign: see [map-design.md](map-design.md) for the current 19–52-tile presets, six layouts, and 3–8-player validation. The original Cove limitation below is historical and has been resolved.
 Date: 15 October 2026. Scope: local game, authoritative rules, room persistence/protocol, client transport, shared game/practice interface, landing page.
 

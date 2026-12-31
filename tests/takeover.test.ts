@@ -69,6 +69,8 @@ class Player{
 async function table(...names:string[]){const [host,...guests]=names.map(n=>new Player(n));await host.create();for(const g of guests)await g.join(host.code);await until(()=>host.view.players.length===names.length,"all seated");return [host,...guests];}
 const count=(p:Player,text:string)=>p.view.log.filter(l=>l.text===text).length;
 const hostsOf=(all:Player[])=>all.filter(p=>!p.link.stopped&&p.link.hosting).map(p=>p.device.name);
+/** Whoever takes over. The first in line usually does, but if the others notice first they may gather round the next. Never two. */
+const heir=async(left:Player[])=>{await until(()=>hostsOf(left).length>0,"someone hosts",45);assert.equal(hostsOf(left).length,1);return left.find(p=>p.link.hosting)!;};
 const start=async(all:Player[])=>{assert.ok(await all[0].act("start"));await until(()=>all.every(p=>p.view.status==="playing"),"started");};
 
 const scenarios:Record<string,()=>Promise<void>>={
@@ -89,22 +91,29 @@ const scenarios:Record<string,()=>Promise<void>>={
  },
  async "host vanishes, then the next one too"(){
   const all=await table("Ann","Ben","Cy","Di","Ed"),[ann,ben,cy,di,ed]=all;await start(all);const at=Date.now();
-  ann.crash();await until(()=>ben.link.hosting,"Ben hosts",45);assert.ok(Date.now()-at>19_000,"Not before 20 seconds");
-  await cy.say("Round two");await until(()=>[di,ed].every(p=>count(p,"Round two")===1),"in step");
+  ann.crash();const second=await heir([ben,cy,di,ed]),rest=[ben,cy,di,ed].filter(p=>p!==second);assert.ok(Date.now()-at>19_000,"Not before 20 seconds");
+  await rest[0].say("Round two");await until(()=>rest.every(p=>count(p,"Round two")===1),"in step");
   // Ann is still counted, so three of the five are needed and three are left.
-  ben.crash();await until(()=>cy.link.hosting,"Cy hosts",45);await ed.say("Round three");await until(()=>count(di,"Round three")===1&&count(di,"Round two")===1,"in step again");
-  assert.deepEqual(hostsOf([cy,di,ed]),["Cy"]);
+  second.crash();const third=await heir(rest);await rest.filter(p=>p!==third)[1].say("Round three");await until(()=>rest.every(p=>count(p,"Round three")===1&&count(p,"Round two")===1),"in step again");
+  assert.deepEqual(hostsOf(rest),[third.device.name]);
   // Both old hosts return with their old saves. Neither splits the game.
-  ann.reopen();ben.reopen();await Promise.all([ann.say("Ann again"),ben.say("Ben again")]);
-  await until(()=>[ann,ben,cy,di,ed].every(p=>count(p,"Ann again")===1&&count(p,"Ben again")===1&&count(p,"Round three")===1),"everyone together");
-  assert.deepEqual(hostsOf(all),["Cy"]);
+  ann.reopen();second.reopen();await Promise.all([ann.say("First again"),second.say("Second again")]);
+  await until(()=>all.every(p=>count(p,"First again")===1&&count(p,"Second again")===1&&count(p,"Round three")===1),"everyone together");
+  assert.deepEqual(hostsOf(all),[third.device.name]);
+ },
+ async "first in line notices last"(){
+  const all=await table("Ann","Ben","Cy","Di"),[ann,...left]=all;await start(all);
+  for(const p of left){clearInterval(p.link.watch);const wait=p===left[0]?20_500:20_000;
+   p.link.watch=p.on(()=>setInterval(()=>{const {inner}=p.link;if(inner instanceof GuestLink&&inner.silentSince!==null&&Date.now()-inner.silentSince>wait)void (p.link as unknown as {chooseHost(guest:GuestLink):Promise<void>}).chooseHost(inner);},20));}
+  ann.crash();const next=await heir(left);await left.find(p=>p!==next)!.say("Carrying on");await until(()=>left.every(p=>count(p,"Carrying on")===1),"in step");
+  assert.deepEqual(hostsOf(left),[next.device.name]);
  },
  async "host cut off keeps playing alone, then returns"(){
   const all=await table("Ann","Ben","Cy","Di"),[ann,ben,cy,di]=all;await start(all);
-  ann.device.online=false;await until(()=>ben.link.hosting,"Ben hosts",45);await cy.say("Without Ann");
+  ann.device.online=false;const next=await heir([ben,cy,di]);await [ben,cy].find(p=>p!==next)!.say("Without Ann");
   assert.ok(ann.link.hosting);ann.device.online=true;ann.on(()=>ann.link.check(true));
-  await until(()=>!ann.link.hosting,"Ann steps down",50);await ann.say("Hello again");await until(()=>[ann,ben,di].every(p=>count(p,"Without Ann")===1&&count(p,"Hello again")===1),"one game");
-  assert.deepEqual(hostsOf(all),["Ben"]);
+  await until(()=>!ann.link.hosting,"Ann steps down",50);await ann.say("Hello again");await until(()=>all.every(p=>count(p,"Without Ann")===1&&count(p,"Hello again")===1),"one game");
+  assert.deepEqual(hostsOf(all),[next.device.name]);
  },
  async "one player's bad connection changes nothing"(){
   const all=await table("Ann","Ben","Cy","Di"),[ann,ben,cy]=all;await start(all);

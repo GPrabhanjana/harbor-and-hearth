@@ -1,6 +1,6 @@
 {
   // Cloudflare Workers, static files only. "name" must match the Worker's name in the dashboard, or its build fails.
-  "name": "harbor-and-hearth",
+  "name": "hearth-and-harbor",
   "compatibility_date": "2026-12-27",
   "workers_dev": true,
   "assets": { "directory": "./dist" },

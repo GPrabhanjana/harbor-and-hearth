@@ -2,7 +2,7 @@ import sharp from "sharp";
 import {createBoard,MAP_SHAPE_KEYS,MAP_SHAPES,MAP_SIZES,mapBalance} from "../lib/maps.ts";
 const size=process.argv[2]||"grand",width=1440,height=1050;
 const colors={lumber:"#427657",brick:"#bd7354",grain:"#d3b24d",wool:"#91ad60",ore:"#9da7a1",desert:"#dcc895"};
-let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><rect width="100%" height="100%" fill="#f1e6c8"/><text x="28" y="38" font-family="sans-serif" font-size="22" font-weight="bold" fill="#2e5144">Harbor &amp; Hearth · '+MAP_SIZES[size].tiles+' land · designed for '+MAP_SIZES[size].players+' players</text>';
+let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><rect width="100%" height="100%" fill="#f1e6c8"/><text x="28" y="38" font-family="sans-serif" font-size="22" font-weight="bold" fill="#2e5144">Hearth &amp; Harbor · '+MAP_SIZES[size].tiles+' land · designed for '+MAP_SIZES[size].players+' players</text>';
 for(const [i,shape]of MAP_SHAPE_KEYS.entries()){
  const board=createBoard(size,"ATLAS","balanced",shape),x=20+(i%3)*475,y=60+Math.floor(i/3)*485,w=455,h=465;
  const vertices=new Map(board.vertices.map(v=>[v.id,v])),scale=Math.min((w-24)/board.width,(h-70)/board.height),dx=x+(w-board.width*scale)/2,dy=y+44+(h-65-board.height*scale)/2;
