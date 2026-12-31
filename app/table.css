@@ -174,15 +174,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .roll-dice{display:flex;gap:4px}.turn-button .roll-dice .kenney-die{width:32px;height:32px}.roll-dice .kenney-die:first-child{transform:rotate(-10deg)}.roll-dice .kenney-die:last-child{transform:rotate(9deg)}
 
 /* Whose turn, what next: a ribbon in that player's colour, pinned to the actions. */
-.turn-ribbon{position:absolute;right:12px;bottom:calc(100% - 6px);display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px 4px 14px;border:2px solid #2b1808;border-left:12px solid var(--player);border-radius:10px;background:var(--parchment);box-shadow:0 3px 0 #2b180880;animation:ribbon-in .26s ease-out}
+.turn-ribbon{position:absolute;right:12px;bottom:calc(100% - 6px);display:flex;align-items:center;gap:8px;width:min(520px,calc(100% - 24px));height:46px;padding:4px 6px 4px 14px;border:2px solid #2b1808;border-left:12px solid var(--player);border-radius:10px;background:var(--parchment);box-shadow:0 3px 0 #2b180880;animation:ribbon-in .26s ease-out}
 .turn-ribbon.mine{background:#ffe27a}
 /* An arrow points to where the next move is made: up to the board, or down to the buttons. */
-.turn-cue{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--ink);color:#ffe27a}.turn-cue svg{width:19px;height:19px;stroke-width:3.500}.turn-cue.wait{background:none;color:var(--ink-soft)}
+.turn-cue{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--ink);color:#ffe27a}.turn-cue svg{width:19px;height:19px;stroke-width:3.500}.turn-cue.wait{background:none;color:var(--ink-soft)}.turn-cue.none{visibility:hidden}
 .turn-cue.board{animation:cue-nudge .45s ease-in-out 6 alternate}.turn-cue.buttons{animation:cue-nudge .45s ease-in-out 6 alternate-reverse}
-.turn-text{display:flex;align-items:baseline;gap:8px;padding-right:8px}
-.turn-ribbon b{font-size:15px;font-weight:900;white-space:nowrap}.turn-ribbon small{font-size:13px;font-weight:600;color:var(--ink-soft)}
-.turn-ribbon>button{height:32px;display:flex;align-items:center;gap:4px;padding:0 10px 0 7px;font-size:13px;font-weight:800;border-radius:9px;color:#fff;border:2px solid var(--no-dark);background:var(--no);box-shadow:0 2px 0 var(--no-dark)}.turn-ribbon>button svg{width:19px;height:19px;stroke-width:3.500}.turn-ribbon>.ribbon-yes{border-color:var(--yes-dark);background:var(--yes);box-shadow:0 2px 0 var(--yes-dark)}
-.turn-timer{display:flex;align-items:center;gap:4px;margin:0 8px 0 0;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}.turn-timer svg{width:15px;height:15px}.turn-timer.low{color:#c3220f}
+.turn-text{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px}
+.turn-ribbon b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:900;white-space:nowrap}.turn-ribbon small{flex:none;font-size:13px;font-weight:600;color:var(--ink-soft)}
+.turn-ribbon>button{flex:none;height:32px;display:flex;align-items:center;gap:4px;padding:0 10px 0 7px;font-size:13px;font-weight:800;border-radius:9px;color:#fff;border:2px solid var(--no-dark);background:var(--no);box-shadow:0 2px 0 var(--no-dark)}.turn-ribbon>button svg{width:19px;height:19px;stroke-width:3.500}.turn-ribbon>.ribbon-yes{border-color:var(--yes-dark);background:var(--yes);box-shadow:0 2px 0 var(--yes-dark)}
+.turn-timer{flex:none;display:flex;align-items:center;gap:4px;margin:0 8px 0 0;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}.turn-timer svg{width:15px;height:15px}.turn-timer.low{color:#c3220f}
 @keyframes ribbon-in{from{transform:translateX(60px);opacity:0}}
 
 /* Side: log, bank, opponents, then you. */
@@ -213,7 +213,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .player-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:4px}
 .stat{display:flex;align-items:center;justify-content:center;gap:3px;height:22px;border-radius:6px;background:#ffffff9c;font-style:normal;font-size:13px;font-weight:800}.stat svg{width:14px;height:14px;color:var(--ink-soft)}
 .stat.risk{background:var(--no);color:#fff}.stat.risk svg{color:#fff}.stat.held{background:var(--gold);box-shadow:0 0 0 1.500px #4a2a05}.stat.held svg{color:#4a2a05}
-.player-discarding{display:flex;gap:5px;align-items:center;margin-top:5px;font-size:12px;font-weight:800;color:#b3260f}.player-discarding svg{width:14px;height:14px}
+.player-discarding{display:flex;gap:5px;align-items:center;height:22px;margin-top:4px;font-size:12px;font-weight:800;color:#b3260f}.player-discarding svg{width:14px;height:14px}
 
 /* Offers sit over the sea, beside the players they come from. */
 .table-offers{position:absolute;right:12px;top:12px;z-index:7;display:grid;gap:8px;width:220px;max-height:calc(100% - 130px);overflow:hidden auto;padding-bottom:5px}
@@ -253,7 +253,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .trade-rate.set{width:100%;max-width:62px;border:2px solid var(--blue-dark);border-radius:8px;background:var(--blue);color:#fff;padding:0}.trade-rate.set:hover{filter:brightness(1.1)}
 .trade-bottom{display:flex;align-items:center;gap:8px;margin-top:11px}.trade-validation{flex:1;font-size:12px;font-weight:700;color:#8a4a10;line-height:1.25}
 .trade-confirm{min-height:42px;display:flex;align-items:center;gap:7px;padding:0 14px;border:2px solid var(--yes-dark);border-radius:11px;background:linear-gradient(#74cf5b,var(--yes) 55%,#43982f);color:#fff;font-weight:800;white-space:nowrap;box-shadow:inset 0 2px 0 #ffffff70,0 4px 0 var(--yes-dark)}.trade-confirm svg{width:18px;height:18px}
-.trade-confirm.bank{border-color:var(--blue-dark);background:linear-gradient(#6cbcf5,var(--blue) 55%,#2578bd);box-shadow:inset 0 2px 0 #ffffff70,0 4px 0 var(--blue-dark)}.trade-confirm:active:not(:disabled){transform:translateY(3px);box-shadow:none}.trade-confirm:disabled{filter:grayscale(.9);opacity:.6}
+.trade-confirm.bank{min-width:134px;justify-content:center;border-color:var(--blue-dark);background:linear-gradient(#6cbcf5,var(--blue) 55%,#2578bd);box-shadow:inset 0 2px 0 #ffffff70,0 4px 0 var(--blue-dark)}.trade-confirm:active:not(:disabled){transform:translateY(3px);box-shadow:none}.trade-confirm:disabled{filter:grayscale(.9);opacity:.6}
 
 /* Things in flight: one layer over the whole table. */
 .flight-layer{position:fixed;inset:0;z-index:80;pointer-events:none;overflow:hidden}.flight-layer>[data-flight]{display:none}
@@ -298,7 +298,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .build-cost{display:flex;gap:4px;align-items:center;justify-content:center}.build-cost i{display:flex;align-items:center;gap:2px;height:24px;padding:0 5px;border-radius:5px;background:linear-gradient(var(--resource),var(--resource-2));color:#fff;font-style:normal}.build-cost .resource-glyph{width:15px;height:15px}.build-cost b{font-size:12px}
 .winner-card{position:absolute;z-index:45;left:50%;top:50%;translate:-50% -50%;width:min(400px,calc(100vw - 24px));max-height:calc(var(--sheet-height) - 24px);overflow:auto;padding:30px;text-align:center;border:4px solid var(--gold-dark);border-radius:22px;background:radial-gradient(circle at 50% 0,#fff6c9,var(--parchment) 70%);box-shadow:0 7px 0 var(--wood-deep),0 20px 80px #000a;overflow-wrap:anywhere;animation:rise .3s ease-out}.winner-card>svg{width:64px;height:64px;color:var(--gold-dark);margin:0 auto}.winner-card h2{margin:8px 0 18px;font:900 30px var(--game-font)}.winner-card .primary{padding:8px 24px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:1240px){.table-shell{grid-template-columns:minmax(0,1fr) 260px}.action-bar{gap:5px}.action-button{width:61px}.action-button b{font-size:10px}.turn-button{width:88px;font-size:13px}.hand-card{--w:62px;--h:90px}.table-tray{gap:10px}.trade-panel{bottom:calc(100% + 46px)}.hand-warning{display:none}}
+@media(max-width:1240px){.table-shell{grid-template-columns:minmax(0,1fr) 260px}.action-bar{gap:5px}.action-button{width:61px}.action-button b{font-size:10px}.turn-button{width:88px;font-size:13px}.hand-card{--w:62px;--h:90px}.table-tray{gap:10px}.hand-warning{display:none}}
+/* Too narrow for the trade window and the turn banner side by side: the window rises above it. */
+@media(max-width:1400px){.trade-panel{bottom:calc(100% + 50px)}}
 @media(max-height:700px) and (min-width:901px){.table-chat{flex-basis:80px}}
 @media(min-width:901px) and (max-width:1120px){.hand-card{--w:50px;--h:78px;--step:4px;min-width:38px}.table-hand{gap:7px}.progress-stack{margin-left:0}.hand-card small{font-size:9px;letter-spacing:-.03em}.hand-card .resource-glyph,.hand-card .resource-card>svg{width:28px;height:28px}.action-bar{gap:4px}.action-button{width:55px}.action-button b{font-size:9.500px;letter-spacing:-.03em}.action-cost i{width:9px}.turn-button{width:78px}}
 @media(prefers-reduced-motion:reduce){

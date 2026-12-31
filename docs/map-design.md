@@ -12,7 +12,7 @@ Updated 15 October 2026. Implemented locally; no public deployment.
 | 7 | Dominion | 44 | 15 |
 | 8 | Grand | 52 | 17 |
 
-These are house-rule recommendations, not official CATAN formats. The official base game uses 19 land hexes for 3–4 players; the extension totals 30 for 5–6. Our larger intermediate and upper sizes deliberately provide more inland founding and expansion choices under the user's rule that BOTH free settlements must touch three land tiles. 7–8-player presets are custom.
+These are house-rule recommendations, not official CATAN formats. The official base game uses 19 land hexes for 3–4 players; the extension totals 30 for 5–6. Our larger intermediate and upper sizes deliberately provide more inland founding and expansion choices under the standard rule that BOTH free settlements must touch three land tiles. The owner can switch that off with Coastal starts. 7–8-player presets are custom.
 
 Changing player count updates the recommendation while the previous recommended size remains selected. A manually chosen different size is preserved. Hosts can always choose another size and use the explicit recommendation button. Only configurations that cannot complete legal founding are blocked.
 
@@ -27,7 +27,7 @@ Two-player rooms remain supported using Cove as the smallest recommendation, but
 - **Three Capes:** three branching peninsulas around a common center.
 - **Desert Frontier:** an elongated continent with a connected desert belt and fertile regions on either side. Desert hexes still support roads; there are no new bridge or ship rules.
 
-Every map is edge-connected and has no dangling single-neighbor terrain tips. Both terrain and number placements vary by room seed. The lobby/create form includes actual silhouette thumbnails and a brief description; the practice menu exposes all six layouts and sizes.
+Every map is edge-connected and has no dangling single-neighbor terrain tips. Both terrain and number placements vary by room seed. The lobby/create form includes actual silhouette thumbnails with their names; the practice menu exposes all six layouts and sizes.
 
 [Rendered geometry atlas](map-atlas.png): six Grand layouts. This is a generated map atlas, not a screenshot of the live interface.
 

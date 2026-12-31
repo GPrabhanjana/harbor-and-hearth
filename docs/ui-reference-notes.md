@@ -50,6 +50,15 @@ The hand opens a place for a card only as the card sets off, and the other cards
 - The copies are not locked, so a player could look up hidden cards in their browser. Accepted for now; locking them is possible later.
 - There is no relay (TURN) server. The addresses PeerJS lists by default no longer exist (checked 2026-12-30), so players whose networks refuse direct connections cannot join or return.
 
+## Nothing moves
+
+- Changing a setting, choosing a piece or getting a message never moves or resizes anything else. The room for it is there from the start: a hint takes the height of its longest version (`SteadyHint`), a warning has its own empty line, the turn banner has one size, and a question asked by a progress card has its place in the window before it is asked. (Component libraries reserve the same line for help and error texts: https://help.syncfusion.com/maui/textinputlayout/assistive-labels, https://docs.devexpress.com/MAUI/DevExpress.Maui.Editors.EditBase.ReserveBottomTextLine)
+- Messages that come from outside (errors, connection, offers) lie over the page instead of pushing it.
+
+## Missing files after a release
+
+- For some seconds after a release a server can lack one of the new files. `app/boot-retry.js` is written straight into both pages, waits and reloads up to four times, then says so. It never reloads a lobby or a game. (The usual fix, with a limit so it can't loop: https://vite.dev/guide/troubleshooting, https://blog.openreplay.com/fix-failed-fetch-dynamic-import/)
+
 ## Lobby
 
 - The page never scrolls. Start, or the name of who is being waited for, stays at the bottom with one line saying what is missing. Settings that don't fit scroll inside their own box. (https://dx-playbook.toyota-europe.com/cds/modules/sticky-bottom-bar/; Colonist players reported a start button they couldn't reach: https://colonist.featureupvote.com/?tag=lobby)
@@ -61,6 +70,12 @@ The hand opens a place for a card only as the card sets off, and the other cards
 - Ours is a slider from 7 to 14, with 10 as standard. Above 12 the lobby warns that the island can fill up first.
 - Both number settings are sliders with a notch per step and the exact number beside them, as Apple and Microsoft advise for a short row of whole numbers. The number follows the thumb and is saved on release. (https://developer.apple.com/design/human-interface-guidelines/sliders.md; https://learn.microsoft.com/en-ie/Windows/Win32/uxguide/ctrl-sliders)
 - Colonist's speeds are 30, 60 and 120 seconds. Ours are 60, 90, 120 and 180, with 90 as standard. There is no "off", so one idle player can't hold up the rest.
+
+## Coastal starts
+
+- Off: the two free settlements go inland, where three land tiles meet. This is our house rule. On: they can go anywhere, harbors included, as in the board game. (https://rulespal.com/catan/faq/starting-settlement-on-harbour)
+- When the clock places a settlement for someone, it still picks an inland spot if there is one.
+- Landscapes are only named. The picture on the card says the rest.
 
 ## Discard limit
 

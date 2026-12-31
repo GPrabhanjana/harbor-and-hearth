@@ -28,7 +28,7 @@
 .accessible-panel{display:flex;flex-direction:column}
 .accessible-panel>header{flex-shrink:0}
 .accessible-panel .panel-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.guide-panel{width:min(680px,calc(100vw - 24px))}
+.guide-panel{width:min(680px,calc(100vw - 24px));height:min(760px,calc(var(--sheet-height) - 24px))}
 .guide-panel .panel-body{padding:20px;scrollbar-gutter:stable}
 .guide-goal{display:flex;align-items:center;gap:9px;color:var(--ink);margin-bottom:16px;flex-wrap:wrap}
 .guide-goal>svg{width:21px;height:21px;color:var(--gold-dark)}
