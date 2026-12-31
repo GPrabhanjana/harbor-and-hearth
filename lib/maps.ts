@@ -7,13 +7,13 @@ export const MAP_SIZES:Record<MapSize,{label:string;tiles:number;players:number;
  vast:{label:"Dominion",tiles:44,players:7,ports:15},
  grand:{label:"Grand",tiles:52,players:8,ports:17}
 };
-export const MAP_SHAPES:Record<MapShape,{label:string;description:string}>={
- classic:{label:"Mainland",description:"Open interior. Flexible routes and room to compete."},
- lagoon:{label:"Lagoon",description:"An inland sea. Race around the ring; ports face the ocean."},
- crescent:{label:"Crescent Bay",description:"A deep open bay. Long coastal routes around a broad headland."},
- twin:{label:"Twin Shores",description:"Two broad regions joined by a land corridor. Compete for the crossing."},
- crossroads:{label:"Three Capes",description:"Three branching peninsulas. Choose a coast or contest the center."},
- frontier:{label:"Desert Frontier",description:"A desert belt divides fertile regions. Roads cross it; no extra rules."}
+export const MAP_SHAPES:Record<MapShape,{label:string}>={
+ classic:{label:"Mainland"},
+ lagoon:{label:"Lagoon"},
+ crescent:{label:"Crescent Bay"},
+ twin:{label:"Twin Shores"},
+ crossroads:{label:"Three Capes"},
+ frontier:{label:"Desert Frontier"}
 };
 export const MAP_SIZE_KEYS=Object.keys(MAP_SIZES) as MapSize[];
 export const MAP_SHAPE_KEYS=Object.keys(MAP_SHAPES) as MapShape[];
@@ -108,12 +108,13 @@ function addPorts(board:Board,size:MapSize,random:()=>number){
  const specific=Math.round(n*.56),order=shuffled(resources,random),kinds:(Resource|"any")[]=shuffled([...Array.from({length:specific},(_,i)=>order[i%5]),...Array(n-specific).fill("any")],random);
  board.ports=chosen.map((e,i)=>({edge:e.id,kind:kinds[i]}));
 }
-export function foundingCapacity(board: Board, occupied: string[] = []): number {
+/** How many starting settlements still fit. Only inland corners count, unless the room allows coastal starts. */
+export function foundingCapacity(board: Board, occupied: string[] = [], coastal = false): number {
   const neighbors = new Map(board.vertices.map(v => [v.id, [] as string[]]));
   for (const edge of board.edges) { neighbors.get(edge.a)!.push(edge.b); neighbors.get(edge.b)!.push(edge.a); }
   const blocked = new Set(occupied);
   for (const id of occupied) for (const neighbor of neighbors.get(id) || []) blocked.add(neighbor);
-  const available = new Set(board.vertices.filter(v => v.tiles.length === 3 && !blocked.has(v.id)).map(v => v.id));
+  const available = new Set(board.vertices.filter(v => (coastal || v.tiles.length === 3) && !blocked.has(v.id)).map(v => v.id));
   const colors = new Map<string, number>();
   for (const first of available) {
     if (colors.has(first)) continue;

@@ -182,8 +182,8 @@ try{
   const cards=renderToStaticMarkup(createElement(ui.ResourceHand,{resources:me.resources,progress:3,cards:["knight","monopoly","victory"]}));
   assert(cards.includes("Knight, Monopoly, Victory point")&&(cards.match(/progress-art/g)||[]).length===3,"Each progress card has its own picture");
   const loading=renderToStaticMarkup(createElement(ui.LoadingScreen,{code:"ABC234",hosting:false,problem:"",retry:noop,home:noop}));
-  assert(loading.includes("Room ABC234")&&!loading.includes("Try again"),"Help waits until loading is slow");
-  assert(renderToStaticMarkup(createElement(ui.LoadingScreen,{code:"ABC234",hosting:false,problem:"No answer",retry:noop,home:noop})).includes("Try again"));
+  assert(loading.includes("Room ABC234")&&/class="loading-actions waiting"/.test(loading)&&/\.waiting\{visibility:hidden\}/.test(css),"Help waits, unseen, until loading is slow");
+  assert(renderToStaticMarkup(createElement(ui.LoadingScreen,{code:"ABC234",hosting:false,problem:"No answer",retry:noop,home:noop})).includes('class="loading-actions"'));
   const home=renderToStaticMarkup(createElement(ui.Landing,{screen:"home",settings:game.settings,setScreen:noop,error:""}));
   // The picture always comes first; the video is only added in the browser, so it can be skipped to save motion or data.
   assert(home.includes("/home/island-wide.webp")&&home.includes("/home/island-tall.webp")&&!home.includes("<video"),"Home starts with a still picture");
@@ -214,10 +214,25 @@ try{
   assert.deepEqual([lobby,alone].map(html=>slider(html,"Points to win").includes("disabled")),[game.ownerId!==game.me,false],"Only the owner can move the sliders");
   for(const [size,players,expected]of [["standard",4,""],["compact",1,""],["compact",8,"too small"],["grand",3,"too large"]] as const){
     const warning=renderToStaticMarkup(createElement(ui.MapRecommendation,{size,players}));
-    if(expected)assert(warning.includes(expected));else assert.equal(warning,"");
+    if(expected)assert(warning.includes(expected));else assert.equal(warning,'<p class="map-recommendation" role="status"></p>',"The warning's line is there before the warning is");
     assert(!warning.includes("<button"),"Map hints must never add another apply button");
   }
+  // Nothing moves when a hint changes: every version of it already has its room.
+  for(const hint of ["6s and 8s never touch","like the board game","Everything is random","A shorter game.","A longer game.","The map may fill up before a win."])assert(lobby.includes(hint),hint);
+  assert.equal((lobby.match(/class="steady-hint"/g)||[]).length,4);
+  assert(/\.steady-hint>span\{grid-area:1\/1\}/.test(css)&&/\.turn-ribbon\{[^}]*width:min\([^}]*height:46px/.test(css),"Hints and the turn banner keep one size");
+  const coastal=(coastalStarts:boolean)=>renderToStaticMarkup(createElement(ui.Lobby,{game:{...game,status:"lobby",ownerId:game.me,settings:{...game.settings,coastalStarts}},act:async()=>true,leave:noop,setToast:noop})).match(/Coastal starts<\/span>.*?<\/label>/)![0];
+  assert(!coastal(false).includes("checked")&&coastal(true).includes("checked"),"Coastal starts is a switch");
+  assert(/24 land · 10 harbors<\/p>/.test(lobby)&&!/Flexible routes|Free starts inland/.test(lobby),"Landscapes are named, not described");
+  // Away: a tag for everyone, and a way back that only the player who is away sees.
+  const awayTable=(who:string)=>renderToStaticMarkup(createElement(ui.GameTable,{game:{...game,players:game.players.map((p:{id:string})=>p.id===who?{...p,away:true}:p)},act:async()=>true,busy:false,error:"",clearError:noop,leave:noop}));
+  const mineAway=awayTable(game.me),otherAway=awayTable(game.players.find((p:{id:string})=>p.id!==game.me).id);
+  assert(mineAway.includes("You are marked away")&&/<button>I(?:'|&#x27;)m back<\/button>/.test(mineAway));
+  assert(!otherAway.includes("You are marked away")&&(otherAway.match(/class="away-tag"/g)||[]).length===1);
+  assert(/\.away-notice\{position:absolute/.test(css),"The notice lies over the sea and moves nothing");
   const guide=renderToStaticMarkup(ui.RulesPanel({close:noop,game}).props.children);
+  const seaGuide=renderToStaticMarkup(ui.RulesPanel({close:noop,game:{...game,settings:{...game.settings,coastalStarts:true}}}).props.children);
+  assert(guide.includes("no coast or harbor starts")&&!seaGuide.includes("no coast or harbor starts")&&seaGuide.includes("Coastal starts are on"));
   for(const text of ["Starting settlements","Player offers","Harbors","Seven, discarding","Scoring","Progress cards","house rules","3:1","2:1"])assert(guide.includes(text),text);
   assert.equal((guide.match(/<details/g)||[]).length,10);
   assert.equal((guide.match(new RegExp(`class="piece-icon" style="color:${me.color}"`,"g"))||[]).length,3,"The guide shows your own pieces");

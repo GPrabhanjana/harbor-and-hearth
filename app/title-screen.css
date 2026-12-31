@@ -42,7 +42,8 @@
 .game-title h1{margin:0;font:900 min(8.6vw,19vh,176px)/1 var(--title-font);letter-spacing:-.02em;white-space:nowrap;color:#ffd95e;-webkit-text-stroke:.16em #4a2a10;paint-order:stroke fill;text-shadow:0 .09em 0 #2b1808,0 .16em .3em #0a2c4a66}
 .game-title h1 i{color:#fff;font:900 .66em var(--title-font)}
 .title-actions{grid-area:2/2;align-self:center;margin-block:18px}
-.title-content>.menu-error{grid-area:3/2;margin:0;text-align:center}
+/* Lies over the page, like the table's messages, so the menu stays where it is. */
+.title-content>.menu-error{position:fixed;z-index:5;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:min(460px,calc(100vw - 32px));margin:0;text-align:center}
 .title-sound{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));z-index:1}
 .title-footer{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:13px;text-shadow:0 1px 3px #0a2c4a}
 .title-footer a{color:inherit;text-decoration:underline;text-underline-offset:3px;padding-block:8px}
@@ -55,6 +56,5 @@
  .title-world img,.title-world video{object-position:50% 20%}
  .game-title{margin-bottom:max(150px,24vh)}.game-title h1{font-size:min(17.5vw,12vh,150px);line-height:.9;white-space:normal}.game-title h1 span{display:block}
  .title-actions{width:100%;max-width:390px;margin:auto 0 0}
- .title-content>.menu-error{margin-top:18px;max-width:390px}
  .title-footer{position:relative;inset:auto;margin-top:22px;min-height:32px}
 }

@@ -19,7 +19,7 @@ import { TableLog } from "./table-log";
 import { SeaWaves } from "./sea-life";
 import { Dialog as AccessibleDialog, Popover as AccessiblePopover } from "radix-ui";
 import { Anchor, ArrowDown, ArrowLeftRight as Trade, ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, ChevronsRight, Copy, Crown, DoorOpen, Eye, Flag, Hammer, Hand, Hourglass, Landmark, Layers, Maximize, Menu, MessageCircle, Minus, Pencil, Plus, RotateCcw, Route, Send, Shield, Sparkles, Swords, Timer, Users, Volume2, VolumeX, X } from "lucide-react";
-import { applyAction, automaticDiscardLimit, discardLimit, DISCARD_LIMITS, TARGET_POINTS, TURN_TIMERS, OFFER_MS, foundingCapacity, resolveSeven, createBoard, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength, scaledProgressDeck, shuffle, type Board, type GameState, type Inventory, type PublicState, type Resource } from "@/lib/game";
+import { applyAction, turnSeconds, AWAY_SECONDS, automaticDiscardLimit, discardLimit, DISCARD_LIMITS, TARGET_POINTS, TURN_TIMERS, OFFER_MS, foundingCapacity, resolveSeven, createBoard, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength, scaledProgressDeck, shuffle, type Board, type GameState, type Inventory, type PublicState, type Resource } from "@/lib/game";
 
 const RESOURCES: Resource[] = ["lumber", "brick", "grain", "wool", "ore"];
 const resourceMeta: Record<Resource, { label: string; color: string }> = {
@@ -145,8 +145,8 @@ function LoadingScreen({code,hosting,problem,retry,home}:{code:string;hosting:bo
       {tiles.map((t,i)=><g key={i} className="loading-tile" style={{"--i":i} as any}><polygon points={hexPoints(t.x,t.y)} className={"hex "+terrainClass[t.terrain]}/><TerrainArt terrain={t.terrain} x={t.x} y={t.y-(t.number?15:2)} scale={.62}/>{t.number>0&&<g className={t.number===6||t.number===8?"hot-number":"number-token"}><circle cx={t.x} cy={t.y+17} r="13"/><text x={t.x} y={t.y+22}>{t.number}</text></g>}</g>)}
       <g className="loading-voyage"><g className="harbor-boat"><path className="harbor-hull" d="M-21 5Q0 18 21 5L16 15H-16Z"/><path className="harbor-sail" d="M-2 3V-23L14 1Z"/><line className="harbor-mast" x1="-2" y1="-25" x2="-2" y2="7"/></g></g>
     </svg>
-    <section className="loading-plank" role="status"><b>{problem?"Still trying to reach the table":hosting?"Setting the table":"Sailing to your table"}</b><span>Room {code}</span>{problem&&<p>{problem}. Your seat is saved.</p>}</section>
-    {(slow||problem)&&<div className="loading-actions"><button className="primary" onClick={retry}><RotateCcw/>Try again</button><button className="secondary" onClick={home}>Main menu</button></div>}
+    <section className="loading-plank" role="status"><b>{problem?"Still trying to reach the table":hosting?"Setting the table":"Sailing to your table"}</b><span>{problem?problem+". Your seat is saved.":"Room "+code}</span></section>
+    <div className={"loading-actions"+(slow||problem?"":" waiting")}><button className="primary" onClick={retry}><RotateCcw/>Try again</button><button className="secondary" onClick={home}>Main menu</button></div>
   </main>;
 }
 const hexPoints=(x:number,y:number,size=43.9)=>Array.from({length:6},(_,i)=>{const a=Math.PI/3*i+Math.PI/6;return (x+size*Math.cos(a)).toFixed(1)+","+(y+size*Math.sin(a)).toFixed(1);}).join(" ");
@@ -187,7 +187,8 @@ function turnPrompt(game: PublicState, mode: BuildMode, buying: boolean) {
   const active = game.players[game.turnIndex], owed = game.pendingDiscards?.[game.me] || 0;
   if (game.status === "finished") return "Game over";
   if (Object.keys(game.pendingDiscards || {}).length) return owed ? `Choose ${owed} cards to discard` : "Waiting for others to discard";
-  if (active?.id !== game.me) return game.mustMoveRobber ? "Moving the raider" : game.stage === "setup" ? `Placing a ${game.setupPending}` : game.stage === "roll" ? "About to roll" : "Building and trading";
+  if (game.players.every(p => p.away)) return "Everyone is away";
+  if (active?.id !== game.me) return active?.away ? "Away, so their turn passes soon" : game.mustMoveRobber ? "Moving the raider" : game.stage === "setup" ? `Placing a ${game.setupPending}` : game.stage === "roll" ? "About to roll" : "Building and trading";
   if (game.mustMoveRobber) return "Pick a tile for the raider";
   if (game.stage === "setup") return game.setupPending === "settlement" ? "Pick a circled corner for your settlement" : "Pick a marked edge for your road";
   if (buying) return "Buy a progress card?";
@@ -214,6 +215,8 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
   const compact=useCompactLayout();
   const table=useRef<HTMLElement>(null),layer=useRef<HTMLDivElement>(null);
   const {held,reveal,lit,fresh,roll,settling}=useTableMotion(game,table,layer);
+  // The clock runs on the host's time, and with ten seconds to play a few seconds' difference would matter.
+  const turnStarted=useMemo(()=>game.turnStartedAt+(game.now?Date.now()-game.now:0),[game]), seconds=turnSeconds(game);
 
   const [robberChoice,setRobberChoice]=useState<{tile:string;victims:string[]}|null>(null);
   const [panel, setPanel] = useState<"trade" | "cards" | "rules" | null>(null);
@@ -296,6 +299,7 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
       <BoardView board={game.board!} game={game} onSelect={move} interactive={myTurn && !settling && !waitingDiscards && !busy && game.status === "playing"} buildMode={mode} lit={lit} fresh={fresh}/>
       <TradeOffers game={game} act={act} busy={busy} onCounter={counterTrade}/>
       <DiceTray dice={game.dice} roll={roll}/>
+      {me.away && game.status === "playing" && <div className="away-notice" role="status"><Hourglass/><span><b>You are marked away</b><small>Your turns pass after {AWAY_SECONDS} seconds.</small></span><button disabled={busy} onClick={() => void act("back")}>I'm back</button></div>}
     </div>
     <AccessiblePopover.Root open={menu} onOpenChange={setMenu}>
     <nav className="table-tools" aria-label="Table" inert={discardOpen}>
@@ -317,11 +321,11 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
     <footer className="table-tray" inert={discardOpen}>
       {trading && <TradePanel game={game} me={me} offerGive={offerGive} offerReceive={offerReceive} setOfferGive={setOfferGive} setOfferReceive={setOfferReceive} counterOfferId={counterId} act={async(type:string,data:any)=>{const ok=await act(type,data);if(ok&&type==="offerTrade")setNotice({text:myTurn?"Offer sent to the table":`Offer sent to ${active?.name}`});return ok;}} busy={busy} close={()=>setPanel(current=>current==="trade"?null:current)}/>}
       <div className={`turn-ribbon ${myTurn ? "mine" : ""}`} key={active?.id} style={{"--player":active?.color} as any}>
-        {cue && <span className={`turn-cue ${cue}`} key={prompt} aria-hidden="true">{cue==="board"?<ArrowUp/>:cue==="buttons"?<ArrowDown/>:<Hourglass/>}</span>}
+        <span className={`turn-cue ${cue || "none"}`} key={prompt} aria-hidden="true">{cue==="board"?<ArrowUp/>:cue==="buttons"?<ArrowDown/>:<Hourglass/>}</span>
         <span className="turn-text" role="status"><b>{myTurn ? "Your turn" : `${active?.name}'s turn`}</b><small>{prompt}</small></span>
-        {game.settings.turnTimer > 0 && !waitingDiscards && <TurnTimer started={game.turnStartedAt} seconds={game.settings.turnTimer}/>}
         {buying && <button className="ribbon-yes" data-own-sound disabled={busy} onClick={buyCard} aria-label="Buy the progress card"><Check/>Buy</button>}
         {(buying || selecting) && <button className="ribbon-no" onClick={clearMode} aria-label="Cancel"><X/>Cancel</button>}
+        {seconds > 0 && !waitingDiscards && <TurnTimer started={turnStarted} seconds={seconds}/>}
       </div>
       {watching ? <div className="watch-bar"><Eye/><span><b>You are watching</b><small>Everyone's cards stay hidden. You can chat.</small></span><button className="secondary" onClick={leave}><DoorOpen/>Leave</button></div> : <>
       <ResourceHand limit={discardLimit(game)} key={game.me} resources={me.resources} held={held} progress={me.devCardCount} cards={[...me.devCards,...Array(me.victoryCards).fill("victory")]} onTrade={giveCard} onProgress={()=>{clearMode();setPanel("cards");}}/>
@@ -342,7 +346,7 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
     <CardNews game={game}/>
     <CardReveal shown={reveal}/>
     {compact && <AccessibleDialog.Root open={social && !discardOpen} onOpenChange={setSocial}><AccessibleDialog.Portal><AccessibleDialog.Overlay className="mobile-sheet-backdrop"/><AccessibleDialog.Content className="mobile-social-sheet" aria-describedby={undefined} onCloseAutoFocus={event=>{event.preventDefault();document.querySelector<HTMLButtonElement>(".social-toggle")?.focus();}}><header><AccessibleDialog.Title>Log and chat</AccessibleDialog.Title><button className="round-control social-close" aria-label="Close log and chat" onClick={() => setSocial(false)}><X/></button></header>{chat}</AccessibleDialog.Content></AccessibleDialog.Portal></AccessibleDialog.Root>}
-    {discardOpen && <DiscardDialog key={game.me} playerName={me.name} resources={me.resources} limit={discardLimit(game)} required={owed} receipt={discardReceipt} busy={busy} confirm={confirmDiscard} finished={finishDiscard} clock={game.settings.turnTimer} started={game.turnStartedAt}/>}
+    {discardOpen && <DiscardDialog key={game.me} playerName={me.name} resources={me.resources} limit={discardLimit(game)} required={owed} receipt={discardReceipt} busy={busy} confirm={confirmDiscard} finished={finishDiscard} clock={game.settings.turnTimer} started={turnStarted}/>}
     {panel === "cards" && !discardOpen && <CardsPanel me={{...me,devCards:without(me.devCards,held.cards),newDevCards:without(me.newDevCards||[],held.cards),victoryCards:Math.max(0,me.victoryCards-held.cards.filter(card=>card==="victory").length)}} game={game} act={act} busy={busy} close={() => setPanel(null)}/>}
     {robberChoice && game.mustMoveRobber && <Panel title="Take a card from…" icon={<Shield/>} close={()=>setRobberChoice(null)}><div className="victim-options">{robberChoice.victims.map(id=>{const p=game.players.find(p=>p.id===id)!;return <button key={id} data-own-sound disabled={busy} onClick={async()=>{if(await act("moveRobber",{tile:robberChoice.tile,victim:id}))setRobberChoice(null);}}><span className="avatar" style={{background:p.color}}>{p.name[0]}</span><b>{p.name}</b><Layers/>{p.resourceCount}<ChevronRight/></button>;})}</div></Panel>}
     {panel === "rules" && !discardOpen && <RulesPanel game={game} close={() => setPanel(null)}/>}
@@ -364,9 +368,9 @@ function PlayerSeats({game,seats,held}:{game:PublicState;seats:PublicState["play
   const active=game.players[game.turnIndex],limit=discardLimit(game);
   return <div className="table-players" data-count={seats.length}>{seats.map(p=>{
     const cards=Math.max(0,p.resourceCount-(held.players[p.id]||0)), progress=Math.max(0,p.devCardCount-(held.decks[p.id]||0)), points=scoreOf(game,p.id)-(p.id===game.me?held.cards.filter(card=>card==="victory").length:0), discard=game.pendingDiscards?.[p.id];
-    return <div className={`table-player ${p.id===active?.id?"current":""} ${p.id===game.me?"me":""}`} key={p.id} data-player={p.id} style={{"--player":p.color} as any}>
+    return <div className={`table-player ${p.id===active?.id?"current":""} ${p.id===game.me?"me":""} ${p.away?"away":""}`} key={p.id} data-player={p.id} style={{"--player":p.color} as any}>
       <span className="player-badge"><span className="avatar" style={{background:p.color}}>{p.name[0]}<i className={p.connected?"online":"offline"}/></span><b className="player-points" title={`${points} of ${game.settings.targetPoints} points`} aria-label={`${points} of ${game.settings.targetPoints} points`}>{points}</b></span>
-      <div className="player-info"><strong><span>{p.name}</span>{p.id===game.me&&<small>you</small>}</strong>
+      <div className="player-info"><strong><span>{p.name}</span>{p.id===game.me&&<small>you</small>}{p.away&&<small className="away-tag">Away</small>}</strong>
         {discard?<span className="player-discarding"><Layers/>Discarding {discard}</span>:<span className="player-stats">
           <i className={cards>limit?"stat risk":"stat"} title={cards>limit?`${cards} resource cards: a 7 costs half`:`${cards} resource cards`} aria-label={`${cards} resource cards`}><Layers/>{cards}</i>
           <i className="stat" title={`${progress} progress cards`} aria-label={`${progress} progress cards`}><Sparkles/>{progress}</i>
@@ -501,10 +505,10 @@ function Lobby({ game, act, leave, busy, error, toast, setToast }: any) {
   const owner = game.ownerId === game.me, host = game.players.find((p: any) => p.id === game.ownerId);
   const [tab, setTab] = useState<"players" | "settings">("players");
   const previewBoard=useMemo(()=>createBoard(game.settings.mapSize,game.code,game.settings.mapStyle||"balanced",game.settings.mapShape||"classic"),[game.settings.mapSize,game.code,game.settings.mapStyle,game.settings.mapShape]);
-  const inlandSpots = foundingCapacity(previewBoard);
-  const fitsInlandSetup = inlandSpots >= game.players.length * 2;
+  const coastal = Boolean(game.settings.coastalStarts), startingSpots = foundingCapacity(previewBoard, [], coastal);
+  const fitsSetup = startingSpots >= game.players.length * 2;
   const copy = async () => { try{await navigator.clipboard.writeText(location.href);setToast("Invite link copied");}catch{setToast("Room code: "+game.code);}setTimeout(()=>setToast(""),2200); };
-  return <main className="lobby-page"><header><div className="brand"><Logo /><span>Hearth <i>&</i> Harbor</span></div><button className="quiet danger" onClick={leave}><DoorOpen /> Leave room</button></header><section className="lobby-wrap" data-tab={tab}><div className="lobby-tabs" role="group" aria-label="Show"><button type="button" aria-pressed={tab==="players"} onClick={()=>setTab("players")}><Users/>Players {game.players.length}/8</button><button type="button" aria-pressed={tab==="settings"} onClick={()=>setTab("settings")}><Landmark/>Settings</button></div><div className="lobby-main"><h1>Lobby</h1><p className="sub">Share the code to invite players.{owner&&" Keep this tab open: the game runs in it."}</p><button className="invite-code" onClick={copy}><span>ROOM CODE</span><b>{game.code}</b><Copy /></button><div className="seat-grid">{Array.from({ length: 8 }).map((_, i) => { const p = game.players[i]; return p ? <div className="seat occupied" key={p.id}><div className="avatar large" style={{ background: p.color }}>{p.name[0].toUpperCase()}<i className={p.connected?"online":"offline"} /></div><div><strong>{p.name}</strong><span>{p.id === game.ownerId ? "Owner" : p.connected ? "Connected" : "Disconnected"}</span></div>{p.id === game.ownerId && <Crown />}{owner && p.id !== game.me && <button type="button" className="seat-remove" aria-label={"Remove "+p.name} title={"Remove "+p.name} disabled={busy} onClick={()=>act("removePlayer",{player:p.id})}><X/></button>}</div> : <div className="seat open" key={i}><div className="empty-seat"><Users /></div><div><strong>Open seat</strong></div></div>})}</div></div><aside className="settings-card"><div className="settings-head"><Landmark /><div><p>Game settings</p>{!owner && <span>Only the owner can change these</span>}</div></div><div className="settings-body"><div><LobbySelect label="Island size" value={game.settings.mapSize} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { mapSize: v })} options={MAP_SIZE_KEYS.map(s=>[s,`${MAP_SIZES[s].label} · ${MAP_SIZES[s].tiles} tiles · ${MAP_SIZES[s].players}p`])} /><MapShapePicker size={game.settings.mapSize} value={game.settings.mapShape||"classic"} disabled={!owner||busy} onChange={shape=>act("updateSettings",{mapShape:shape})}/><MapRecommendation size={game.settings.mapSize} players={game.players.length}/><p className="settings-foot">{previewBoard.tiles.length} land · {previewBoard.ports.length} harbors. Free starts inland; coastal settlements unlock afterward.</p></div><div><LobbySelect label="Layout" value={game.settings.mapStyle || "balanced"} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { mapStyle: v })} hint={LAYOUT_HINTS[game.settings.mapStyle || "balanced"]} options={[["balanced","Balanced"],["classic","Spiral"],["wild","Wild"]]} /><LobbySlider label="Points to win" unit="points" value={game.settings.targetPoints} range={TARGET_POINTS} disabled={!owner} busy={busy} onCommit={targetPoints => act("updateSettings", { targetPoints })} hint={pointsHint} /><LobbySelect label="Clock" value={game.settings.turnTimer} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { turnTimer: +v })} hint="When time runs out, the turn ends." options={TURN_TIMERS.map(seconds=>[String(seconds),seconds<120?seconds+" seconds":seconds/60+" minutes"])} /><DiscardLimitSetting game={game} disabled={!owner} busy={busy} act={act}/></div></div></aside><footer className="lobby-start"><p role="status">{!fitsInlandSetup ? `Only ${inlandSpots} inland starting spots for ${game.players.length} players. Choose a larger island or another shape.` : game.players.length < 2 ? "At least one more player has to join." : owner ? `${game.players.length} players are in. Start when everyone is ready.` : `${game.players.length} players are in.`}</p>{owner ? <button className="primary full start-game" disabled={busy || game.players.length < 2 || !fitsInlandSetup} onClick={() => act("start")}><Anchor /> Start game <ArrowRight /></button> : <div className="waiting-owner"><span /><p>Waiting for {host?.name || "the owner"} to start</p></div>}</footer></section>{error && <div className="toast error"><X />{error}</div>}{toast && <div className="toast success"><Check />{toast}</div>}</main>;
+  return <main className="lobby-page"><header><div className="brand"><Logo /><span>Hearth <i>&</i> Harbor</span></div><button className="quiet danger" onClick={leave}><DoorOpen /> Leave room</button></header><section className="lobby-wrap" data-tab={tab}><div className="lobby-tabs" role="group" aria-label="Show"><button type="button" aria-pressed={tab==="players"} onClick={()=>setTab("players")}><Users/>Players {game.players.length}/8</button><button type="button" aria-pressed={tab==="settings"} onClick={()=>setTab("settings")}><Landmark/>Settings</button></div><div className="lobby-main"><h1>Lobby</h1><p className="sub">{owner?"Share the code. Keep this tab open to host.":"Share the code to invite players."}</p><button className="invite-code" onClick={copy}><span>ROOM CODE</span><b>{game.code}</b><Copy /></button><div className="seat-grid">{Array.from({ length: 8 }).map((_, i) => { const p = game.players[i]; return p ? <div className="seat occupied" key={p.id}><div className="avatar large" style={{ background: p.color }}>{p.name[0].toUpperCase()}<i className={p.connected?"online":"offline"} /></div><div><strong>{p.name}</strong><span>{p.id === game.ownerId ? "Owner" : p.connected ? "Connected" : "Disconnected"}</span></div>{p.id === game.ownerId && <Crown />}{owner && p.id !== game.me && <button type="button" className="seat-remove" aria-label={"Remove "+p.name} title={"Remove "+p.name} disabled={busy} onClick={()=>act("removePlayer",{player:p.id})}><X/></button>}</div> : <div className="seat open" key={i}><div className="empty-seat"><Users /></div><div><strong>Open seat</strong></div></div>})}</div></div><aside className="settings-card"><div className="settings-head"><Landmark /><div><p>Game settings</p>{!owner && <span>Only the owner can change these</span>}</div></div><div className="settings-body"><div><LobbySelect label="Island size" value={game.settings.mapSize} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { mapSize: v })} options={MAP_SIZE_KEYS.map(s=>[s,`${MAP_SIZES[s].label} · ${MAP_SIZES[s].tiles} tiles · ${MAP_SIZES[s].players}p`])} /><MapShapePicker size={game.settings.mapSize} value={game.settings.mapShape||"classic"} disabled={!owner||busy} onChange={shape=>act("updateSettings",{mapShape:shape})}/><p className="settings-foot">{previewBoard.tiles.length} land · {previewBoard.ports.length} harbors</p><MapRecommendation size={game.settings.mapSize} players={game.players.length}/><div className="lobby-select"><span>Coastal starts</span><label className="setting-switch"><input type="checkbox" role="switch" checked={coastal} disabled={!owner || busy} onChange={event => void act("updateSettings", { coastalStarts: event.target.checked })}/><i aria-hidden="true"/><span>Allow first settlements by the sea</span></label></div></div><div><LobbySelect label="Layout" value={game.settings.mapStyle || "balanced"} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { mapStyle: v })} hint={LAYOUT_HINTS[game.settings.mapStyle || "balanced"]} hints={Object.values(LAYOUT_HINTS)} options={[["balanced","Balanced"],["classic","Spiral"],["wild","Wild"]]} /><LobbySlider label="Points to win" unit="points" value={game.settings.targetPoints} range={TARGET_POINTS} disabled={!owner} busy={busy} onCommit={targetPoints => act("updateSettings", { targetPoints })} hint={pointsHint} /><LobbySelect label="Clock" value={game.settings.turnTimer} disabled={!owner || busy} onChange={(v: string) => act("updateSettings", { turnTimer: +v })} hint="When time runs out, the turn ends." options={TURN_TIMERS.map(seconds=>[String(seconds),seconds<120?seconds+" seconds":seconds/60+" minutes"])} /><DiscardLimitSetting game={game} disabled={!owner} busy={busy} act={act}/></div></div></aside><footer className="lobby-start"><p role="status">{!fitsSetup ? `Only ${startingSpots} ${coastal ? "" : "inland "}starting spots for ${game.players.length} players. ${coastal ? "Choose a larger island." : "Choose a larger island or allow coastal starts."}` : game.players.length < 2 ? "At least one more player has to join." : owner ? `${game.players.length} players are in. Start when everyone is ready.` : `${game.players.length} players are in.`}</p>{owner ? <button className="primary full start-game" disabled={busy || game.players.length < 2 || !fitsSetup} onClick={() => act("start")}><Anchor /> Start game <ArrowRight /></button> : <div className="waiting-owner"><span /><p>Waiting for {host?.name || "the owner"} to start</p></div>}</footer></section>{error && <div className="toast error"><X />{error}</div>}{toast && <div className="toast success"><Check />{toast}</div>}</main>;
 }
 /** What each choice does, in one line. It stays on screen because phones have no hover. */
 const LAYOUT_HINTS: Record<string, string> = {
@@ -513,7 +517,11 @@ const LAYOUT_HINTS: Record<string, string> = {
   wild: "Everything is random. Expect great spots, terrible ones, and 6s and 8s side by side.",
 };
 const pointsHint = (points: number) => points < TARGET_POINTS.standard ? "A shorter game." : points === TARGET_POINTS.standard ? "Same as the board game." : points <= 12 ? "A longer game." : "The map may fill up before a win.";
-function LobbySelect({ label, value, disabled, onChange, options, hint }: any) { const hintId = useId(); return <label className="lobby-select"><span>{label}</span><select aria-label={label} aria-describedby={hint ? hintId : undefined} value={String(value)} disabled={disabled} onChange={e => onChange(e.target.value)}>{options.map(([v,l]: string[]) => <option value={v} key={v}>{l}</option>)}</select>{hint && <small id={hintId}>{hint}</small>}</label>; }
+/** One line of help that takes the room of its longest version from the start, so changing it moves nothing. */
+function SteadyHint({ id, text, all }: { id: string; text: string; all: string[] }) {
+  return <small id={id} className="steady-hint"><span>{text}</span>{[...new Set(all)].filter(other => other !== text).map(other => <span className="spare" aria-hidden="true" key={other}>{other}</span>)}</small>;
+}
+function LobbySelect({ label, value, disabled, onChange, options, hint, hints = [] }: any) { const hintId = useId(); return <label className="lobby-select"><span>{label}</span><select aria-label={label} aria-describedby={hint ? hintId : undefined} value={String(value)} disabled={disabled} onChange={e => onChange(e.target.value)}>{options.map(([v,l]: string[]) => <option value={v} key={v}>{l}</option>)}</select>{hint && <SteadyHint id={hintId} text={hint} all={hints}/>}</label>; }
 
 /**
  * A whole number on a notched slider, with the number beside it. The number follows the thumb,
@@ -541,7 +549,7 @@ function LobbySlider({ label, unit, value, range, disabled, busy, onCommit, hint
     </span>
     <b aria-hidden="true">{shown}</b>
     {children}
-  </div><small id={hintId}>{hint(shown)}</small></div>;
+  </div><SteadyHint id={hintId} text={hint(shown)} all={Array.from({ length: range.max - range.min + 1 }, (_, i) => hint(range.min + i))}/></div>;
 }
 
 /** Follows the number of players until the owner turns that off or moves the slider. */
@@ -557,16 +565,17 @@ function MapShapePicker({size,value,onChange,disabled=false}:{size:MapSize;value
   const colors:Record<string,string>={lumber:"#3f9f4a",grain:"#f7c93b",wool:"#a5d64d",brick:"#e2794c",ore:"#a3afbf",desert:"#ecd49a"};
   return <fieldset className="map-picker" disabled={disabled}><legend>Landscape</legend><div className="map-shape-grid">{boards.map(({shape,board})=>{
     const vertices=new Map(board.vertices.map(v=>[v.id,v]));
-    return <button type="button" className={value===shape?"chosen":""} key={shape} aria-pressed={value===shape} aria-label={MAP_SHAPES[shape].label+". "+MAP_SHAPES[shape].description} onClick={()=>onChange(shape)}>
+    return <button type="button" className={value===shape?"chosen":""} key={shape} aria-pressed={value===shape} onClick={()=>onChange(shape)}>
       <svg viewBox={`38 38 ${board.width-76} ${board.height-76}`} aria-hidden="true">{board.tiles.map(t=><polygon key={t.id} points={t.vertices.map(id=>{const v=vertices.get(id)!;return v.x+","+v.y;}).join(" ")} fill={colors[t.terrain]} stroke="#f5e3b2" strokeWidth="4"/>)}</svg>
       <span>{MAP_SHAPES[shape].label}</span>{value===shape&&<Check/>}
     </button>;
-  })}</div><p>{MAP_SHAPES[value].description}</p></fieldset>;
+  })}</div></fieldset>;
 }
 function MapRecommendation({size,players}:{size:MapSize;players:number}){
  const recommended=MAP_SIZES[recommendMap(players)].players;
  const capacity=MAP_SIZES[size].players;
- return players<2||capacity===recommended?null:<p className="map-recommendation" role="status">Island might be too {capacity<recommended?"small":"large"} for {players} players.</p>;
+ // The line is always there, empty when the size fits, so the warning has a place to appear in.
+ return <p className="map-recommendation" role="status">{players<2||capacity===recommended?"":`Island might be too ${capacity<recommended?"small":"large"} for ${players} players.`}</p>;
 }
 
 function KenneyDie({ n }: { n: number }) {
@@ -640,7 +649,7 @@ function DiscardDialog({limit,playerName,resources,required,receipt,busy,confirm
     finally{setSending(false);}
   };
   return <div className="discard-backdrop"><section ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="discard-title" aria-describedby="discard-help" className={`discard-dialog ${receipt?"returning":""}`}>
-    <header><span className="discard-seven">{receipt?<Check/>:"7"}</span><div><small className="discard-owner">{playerName}</small><h2 id="discard-title">{receipt?"Cards returned":"Choose "+target.current+" to discard"}</h2><p id="discard-help">{receipt?"":`More than ${limit} resources · return half, rounded down`}</p></div>{clock>0&&!receipt&&<TurnTimer started={started} seconds={clock}/>}</header>
+    <header><span className="discard-seven">{receipt?<Check/>:"7"}</span><div><small className="discard-owner">{playerName}</small><h2 id="discard-title">{receipt?"Cards returned":"Choose "+target.current+" to discard"}</h2><p id="discard-help" className={failed?"discard-error":""} role={failed?"alert":undefined}>{receipt?"Back to the supply":failed?"That did not go through. Try again.":`More than ${limit} resources · return half, rounded down`}</p></div>{clock>0&&!receipt&&<TurnTimer started={started} seconds={clock}/>}</header>
     <div className="discard-destination" aria-hidden="true"><Landmark/><span>Supply</span></div>
     <div className="discard-cards">{RESOURCES.map((r,i)=><div className={`discard-choice ${chosen[r]?"selected":""}`} key={r} style={{"--delay":i*CARD_STAGGER_MS+"ms"} as any}>
       <button className={`mini-resource-card ${r}`} disabled={locked || total>=target.current || chosen[r]>=resources[r]} onClick={()=>change(r,1)} aria-label={`Discard one ${resourceMeta[r].label}; ${chosen[r]} selected, ${resources[r]} held`} title={resourceMeta[r].label}><ResourceGlyph resource={r}/><small className="held-count">{receipt?original.current[r]:resources[r]}</small>{chosen[r]>0 && <span className="selected-tick"><Check/></span>}</button>
@@ -648,7 +657,6 @@ function DiscardDialog({limit,playerName,resources,required,receipt,busy,confirm
       {receipt && chosen[r]>0 && <div className={`discard-flying-card ${r}`} aria-hidden="true"><ResourceGlyph resource={r}/><b>×{chosen[r]}</b></div>}
     </div>)}</div>
     <footer><div className="discard-progress"><span role="status" aria-live="polite">{total}<small> / {target.current}</small></span><div role="progressbar" aria-label="Discard selection" aria-valuemin={0} aria-valuemax={target.current} aria-valuenow={total}><i style={{width:(total/Math.max(1,target.current))*100+"%"}}/></div></div><button className="primary" data-own-sound disabled={locked || total!==target.current} onClick={submit}>{receipt?<Check/>:<Layers/>}{receipt?"Returned":sending?"Returning…":"Discard "+target.current}</button></footer>
-    {failed && <p className="discard-error" role="alert">Could not confirm your selection. Check the connection before trying again.</p>}
   </section></div>;
 }
 
@@ -723,7 +731,7 @@ function TradeOffers({ game, act, onCounter, busy }: { game: PublicState; act: T
   return <div className="table-offers">{game.offers.map(o => {
     const left=o.createdAt+skew+OFFER_MS-now, from=find(o.from);
     if(left<=0||!from)return null;
-    const mine=o.from===game.me, asked=game.players.filter(p=>p.id!==o.from&&(o.target?p.id===o.target:true)), accepted=o.acceptedBy||[], rejected=o.rejectedBy||[];
+    const mine=o.from===game.me, asked=game.players.filter(p=>p.id!==o.from&&(!p.away||p.id===game.me)&&(o.target?p.id===o.target:true)), accepted=o.acceptedBy||[], rejected=o.rejectedBy||[];
     const forMe=!!me&&asked.some(p=>p.id===me.id), final=active?.id===game.me, yes=accepted.includes(game.me), no=rejected.includes(game.me);
     const missing=forMe?RESOURCES.filter(r=>me.resources[r]<o.receive[r]):[], open=trading&&!busy, choose=mine&&final;
     const title=mine?o.target?`You offer ${find(o.target)?.name}`:"Your offer":o.target&&!forMe?`${from.name} offers ${find(o.target)?.name}`:`${from.name} offers`;
@@ -878,6 +886,8 @@ function CardsPanel({ me, game, act, close, busy }: any) {
   const available=(card:string)=>me.devCards.filter((c:string)=>c===card).length-(me.newDevCards||[]).filter((c:string)=>c===card).length;
   const ready=(card:string)=>canPlay&&!me.playedDev&&available(card)>0&&(card!=="road_building"||legalRoadEdges(game,me.id).length>0);
   const kinds=[...new Set([...me.devCards,...(me.victoryCards?["victory"]:[])])] as string[];
+  // These two ask a question first. Its place is kept from the start, so the window does not grow when one is chosen.
+  const asks=kinds.filter(card=>(card==="plenty"||card==="monopoly")&&ready(card));
   const play=async(card:string)=>{if(card==="plenty"||card==="monopoly"){setChosen(card);return;}if(await act("playDev",{card}))close();};
   const selectionValid=chosen&&ready(chosen)&&(chosen!=="plenty"||RESOURCES.every(r=>game.bank[r]>=[first,second].filter(x=>x===r).length));
   return <Panel title="Progress cards" icon={<Layers/>} close={close}>
@@ -885,15 +895,15 @@ function CardsPanel({ me, game, act, close, busy }: any) {
       const status=card==="victory"?"Counted in your score":available(card)===0?"Ready next turn":me.playedDev?"One card per turn":!myTurn?"Play on your turn":!ready(card)?"Not possible now":"Play";
       return <button key={card} className={chosen===card?"chosen":""} style={{"--i":i} as any} disabled={!ready(card)} data-own-sound={card==="knight"||card==="road_building"||undefined} onClick={()=>play(card)} aria-label={`${PROGRESS_CARDS[card].name}, ${count}. ${PROGRESS_CARDS[card].text}. ${status}`}><ProgressFace card={card}/>{count>1&&<span className="stack-count">{count}</span>}<small>{PROGRESS_CARDS[card].text}</small><em>{status}</em></button>;})}</div>
     {!kinds.length&&<div className="empty-panel"><Layers/>No progress cards yet</div>}
-    {chosen&&<div className="dev-selection"><b>{chosen==="plenty"?"Take two cards":"Take all of one resource"}</b><div className="dev-resource-options">{RESOURCES.map(r=><button disabled={chosen==="plenty"&&!game.bank[r]} aria-label={resourceMeta[r].label} aria-pressed={first===r} title={resourceMeta[r].label} key={r} className={"mini-resource-card "+r} onClick={()=>setFirst(r)}><ResourceGlyph resource={r}/></button>)}</div>{chosen==="plenty"&&<div className="dev-resource-options">{RESOURCES.map(r=><button disabled={game.bank[r]<(first===r?2:1)} aria-label={"Second "+resourceMeta[r].label} aria-pressed={second===r} title={resourceMeta[r].label} key={r} className={"mini-resource-card "+r} onClick={()=>setSecond(r)}><ResourceGlyph resource={r}/></button>)}</div>}<button className="primary" data-own-sound disabled={!selectionValid} onClick={async()=>{if(await act("playDev",chosen==="plenty"?{card:chosen,a:first,b:second}:{card:chosen,resource:first}))close();}}>Play<ArrowRight/></button></div>}
+    {(chosen||asks.length>0)&&<div className={"dev-selection"+(chosen?"":" waiting")} aria-hidden={!chosen}><b>{chosen==="monopoly"?"Take all of one resource":"Take two cards"}</b><div className="dev-resource-options">{RESOURCES.map(r=><button disabled={chosen==="plenty"&&!game.bank[r]} aria-label={resourceMeta[r].label} aria-pressed={first===r} title={resourceMeta[r].label} key={r} className={"mini-resource-card "+r} onClick={()=>setFirst(r)}><ResourceGlyph resource={r}/></button>)}</div>{(chosen==="plenty"||asks.includes("plenty"))&&<div className={"dev-resource-options"+(chosen==="plenty"?"":" waiting")}>{RESOURCES.map(r=><button disabled={game.bank[r]<(first===r?2:1)} aria-label={"Second "+resourceMeta[r].label} aria-pressed={second===r} title={resourceMeta[r].label} key={r} className={"mini-resource-card "+r} onClick={()=>setSecond(r)}><ResourceGlyph resource={r}/></button>)}</div>}<button className="primary" data-own-sound disabled={!selectionValid} onClick={async()=>{if(await act("playDev",chosen==="plenty"?{card:chosen,a:first,b:second}:{card:chosen,resource:first}))close();}}>Play<ArrowRight/></button></div>}
   </Panel>;
 }
 function RulesPanel({ close, game }: {close: () => void; game: PublicState}) {
   const limit = discardLimit(game);
   const sections = [
     {id:"setup", icon:<Flag/>, title:"Starting settlements", content:<>
-      <ol><li>Place a settlement on a glowing junction, then a road on one of its adjoining highlighted edges.</li><li>Everyone places once, then again in reverse order. Both free settlements must touch three land tiles: no coast or harbor starts.</li><li>Leave at least one empty junction between every pair of settlements, including your own. Your second settlement gives one resource from each neighboring productive tile.</li></ol>
-      <p>After setup, coastal settlements are allowed when connected to your roads. This inland-only setup is a house rule.</p>
+      <ol><li>Place a settlement on a glowing junction, then a road on one of its adjoining highlighted edges.</li><li>Everyone places once, then again in reverse order. {game.settings.coastalStarts?"Any free junction will do, by the sea and at harbors too.":"Both free settlements must touch three land tiles: no coast or harbor starts."}</li><li>Leave at least one empty junction between every pair of settlements, including your own. Your second settlement gives one resource from each neighboring productive tile.</li></ol>
+      {!game.settings.coastalStarts&&<p>After setup, coastal settlements are allowed when connected to your roads. Starting inland is a house rule; the room owner can turn on Coastal starts instead.</p>}
     </>},
     {id:"turn", icon:<RotateCcw/>, title:"Your turn & resource production", content:<>
       <ol><li>Press Roll dice, bottom right. The matching tiles light up and every player collects from matching numbered tiles: one card per adjacent settlement, two per city.</li><li>Build and trade in any order, as often as you can pay. The same button then says End turn; press it when finished.</li></ol>
@@ -940,11 +950,12 @@ function RulesPanel({ close, game }: {close: () => void; game: PublicState}) {
       <p>Share the room code to invite friends. Ownership transfers to another connected player when the owner leaves. A playing seat is retained so it can reconnect using the same browser.</p>
       <p>While reconnecting, game actions are locked until the last move is confirmed. Retry checks the connection; it does not repeat a purchase or build.</p>
       <p>{game.settings.turnTimer ? "The turn clock is " + game.settings.turnTimer + " seconds. Expired setup placements, rolls, raider moves, and discards are completed automatically; unused actions are skipped." : "Practice has no turn clock."} Disconnection is detected after roughly 90 seconds.</p>
+      <p>Someone who misses two turns in a row is marked away. Their pieces and cards stay, but they collect nothing new and each of their turns passes after {AWAY_SECONDS} seconds. Any play, or “I’m back”, brings them back at once.</p>
     </>},
     {id:"maps", icon:<Landmark/>, title:"Map sizes & house rules", content:<>
       <p>Sizes are recommendations, not restrictions. Cove has 19 land tiles; Island 24; Province 30; Realm 37; Dominion 44; Grand 52. All layouts are connected for roads: there are no ships or bridges.</p>
       <p>Balanced separates 6/8 tiles and checks inland starts and resource distribution. Spiral uses a familiar token sequence with relaxed balance. Wild is an unchecked shuffle.</p>
-      <p>Free settlements must be inland. Five–six players get larger card supplies, and seven–eight use a further custom expansion. Turns remain sequential at every player count.</p>
+      <p>{game.settings.coastalStarts?"Coastal starts are on, so free settlements can touch the sea.":"Free settlements must be inland."} Five–six players get larger card supplies, and seven–eight use a further custom expansion. Turns remain sequential at every player count.</p>
       <p>The room owner picks the points needed to win, from {TARGET_POINTS.min} to {TARGET_POINTS.max}, and the turn clock.</p>
     </>},
   ];
