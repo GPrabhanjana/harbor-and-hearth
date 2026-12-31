@@ -19,7 +19,7 @@ import { TableLog } from "./table-log";
 import { SeaWaves } from "./sea-life";
 import { Dialog as AccessibleDialog, Popover as AccessiblePopover } from "radix-ui";
 import { Anchor, ArrowDown, ArrowLeftRight as Trade, ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, ChevronsRight, Copy, Crown, DoorOpen, Eye, Flag, Hammer, Hand, Hourglass, Landmark, Layers, Maximize, Menu, MessageCircle, Minus, Pencil, Plus, RotateCcw, Route, Send, Shield, Sparkles, Swords, Timer, Users, Volume2, VolumeX, X } from "lucide-react";
-import { applyAction, automaticDiscardLimit, discardLimit, DISCARD_LIMITS, TARGET_POINTS, TURN_TIMERS, OFFER_MS, foundingCapacity, resolveSeven, createBoard, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength, scaledProgressDeck, shuffle, type Board, type GameState, type Inventory, type PublicState, type Resource } from "@/lib/game";
+import { applyAction, turnSeconds, AWAY_SECONDS, automaticDiscardLimit, discardLimit, DISCARD_LIMITS, TARGET_POINTS, TURN_TIMERS, OFFER_MS, foundingCapacity, resolveSeven, createBoard, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength, scaledProgressDeck, shuffle, type Board, type GameState, type Inventory, type PublicState, type Resource } from "@/lib/game";
 
 const RESOURCES: Resource[] = ["lumber", "brick", "grain", "wool", "ore"];
 const resourceMeta: Record<Resource, { label: string; color: string }> = {
@@ -187,7 +187,8 @@ function turnPrompt(game: PublicState, mode: BuildMode, buying: boolean) {
   const active = game.players[game.turnIndex], owed = game.pendingDiscards?.[game.me] || 0;
   if (game.status === "finished") return "Game over";
   if (Object.keys(game.pendingDiscards || {}).length) return owed ? `Choose ${owed} cards to discard` : "Waiting for others to discard";
-  if (active?.id !== game.me) return game.mustMoveRobber ? "Moving the raider" : game.stage === "setup" ? `Placing a ${game.setupPending}` : game.stage === "roll" ? "About to roll" : "Building and trading";
+  if (game.players.every(p => p.away)) return "Everyone is away";
+  if (active?.id !== game.me) return active?.away ? "Away, so their turn passes soon" : game.mustMoveRobber ? "Moving the raider" : game.stage === "setup" ? `Placing a ${game.setupPending}` : game.stage === "roll" ? "About to roll" : "Building and trading";
   if (game.mustMoveRobber) return "Pick a tile for the raider";
   if (game.stage === "setup") return game.setupPending === "settlement" ? "Pick a circled corner for your settlement" : "Pick a marked edge for your road";
   if (buying) return "Buy a progress card?";
@@ -214,6 +215,8 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
   const compact=useCompactLayout();
   const table=useRef<HTMLElement>(null),layer=useRef<HTMLDivElement>(null);
   const {held,reveal,lit,fresh,roll,settling}=useTableMotion(game,table,layer);
+  // The clock runs on the host's time, and with ten seconds to play a few seconds' difference would matter.
+  const turnStarted=useMemo(()=>game.turnStartedAt+(game.now?Date.now()-game.now:0),[game]), seconds=turnSeconds(game);
 
   const [robberChoice,setRobberChoice]=useState<{tile:string;victims:string[]}|null>(null);
   const [panel, setPanel] = useState<"trade" | "cards" | "rules" | null>(null);
@@ -296,6 +299,7 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
       <BoardView board={game.board!} game={game} onSelect={move} interactive={myTurn && !settling && !waitingDiscards && !busy && game.status === "playing"} buildMode={mode} lit={lit} fresh={fresh}/>
       <TradeOffers game={game} act={act} busy={busy} onCounter={counterTrade}/>
       <DiceTray dice={game.dice} roll={roll}/>
+      {me.away && game.status === "playing" && <div className="away-notice" role="status"><Hourglass/><span><b>You are marked away</b><small>Your turns pass after {AWAY_SECONDS} seconds.</small></span><button disabled={busy} onClick={() => void act("back")}>I'm back</button></div>}
     </div>
     <AccessiblePopover.Root open={menu} onOpenChange={setMenu}>
     <nav className="table-tools" aria-label="Table" inert={discardOpen}>
@@ -321,7 +325,7 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
         <span className="turn-text" role="status"><b>{myTurn ? "Your turn" : `${active?.name}'s turn`}</b><small>{prompt}</small></span>
         {buying && <button className="ribbon-yes" data-own-sound disabled={busy} onClick={buyCard} aria-label="Buy the progress card"><Check/>Buy</button>}
         {(buying || selecting) && <button className="ribbon-no" onClick={clearMode} aria-label="Cancel"><X/>Cancel</button>}
-        {game.settings.turnTimer > 0 && !waitingDiscards && <TurnTimer started={game.turnStartedAt} seconds={game.settings.turnTimer}/>}
+        {seconds > 0 && !waitingDiscards && <TurnTimer started={turnStarted} seconds={seconds}/>}
       </div>
       {watching ? <div className="watch-bar"><Eye/><span><b>You are watching</b><small>Everyone's cards stay hidden. You can chat.</small></span><button className="secondary" onClick={leave}><DoorOpen/>Leave</button></div> : <>
       <ResourceHand limit={discardLimit(game)} key={game.me} resources={me.resources} held={held} progress={me.devCardCount} cards={[...me.devCards,...Array(me.victoryCards).fill("victory")]} onTrade={giveCard} onProgress={()=>{clearMode();setPanel("cards");}}/>
@@ -342,7 +346,7 @@ function GameTable({ game, act, busy, error = "", clearError, leave, preview = f
     <CardNews game={game}/>
     <CardReveal shown={reveal}/>
     {compact && <AccessibleDialog.Root open={social && !discardOpen} onOpenChange={setSocial}><AccessibleDialog.Portal><AccessibleDialog.Overlay className="mobile-sheet-backdrop"/><AccessibleDialog.Content className="mobile-social-sheet" aria-describedby={undefined} onCloseAutoFocus={event=>{event.preventDefault();document.querySelector<HTMLButtonElement>(".social-toggle")?.focus();}}><header><AccessibleDialog.Title>Log and chat</AccessibleDialog.Title><button className="round-control social-close" aria-label="Close log and chat" onClick={() => setSocial(false)}><X/></button></header>{chat}</AccessibleDialog.Content></AccessibleDialog.Portal></AccessibleDialog.Root>}
-    {discardOpen && <DiscardDialog key={game.me} playerName={me.name} resources={me.resources} limit={discardLimit(game)} required={owed} receipt={discardReceipt} busy={busy} confirm={confirmDiscard} finished={finishDiscard} clock={game.settings.turnTimer} started={game.turnStartedAt}/>}
+    {discardOpen && <DiscardDialog key={game.me} playerName={me.name} resources={me.resources} limit={discardLimit(game)} required={owed} receipt={discardReceipt} busy={busy} confirm={confirmDiscard} finished={finishDiscard} clock={game.settings.turnTimer} started={turnStarted}/>}
     {panel === "cards" && !discardOpen && <CardsPanel me={{...me,devCards:without(me.devCards,held.cards),newDevCards:without(me.newDevCards||[],held.cards),victoryCards:Math.max(0,me.victoryCards-held.cards.filter(card=>card==="victory").length)}} game={game} act={act} busy={busy} close={() => setPanel(null)}/>}
     {robberChoice && game.mustMoveRobber && <Panel title="Take a card from…" icon={<Shield/>} close={()=>setRobberChoice(null)}><div className="victim-options">{robberChoice.victims.map(id=>{const p=game.players.find(p=>p.id===id)!;return <button key={id} data-own-sound disabled={busy} onClick={async()=>{if(await act("moveRobber",{tile:robberChoice.tile,victim:id}))setRobberChoice(null);}}><span className="avatar" style={{background:p.color}}>{p.name[0]}</span><b>{p.name}</b><Layers/>{p.resourceCount}<ChevronRight/></button>;})}</div></Panel>}
     {panel === "rules" && !discardOpen && <RulesPanel game={game} close={() => setPanel(null)}/>}
@@ -364,9 +368,9 @@ function PlayerSeats({game,seats,held}:{game:PublicState;seats:PublicState["play
   const active=game.players[game.turnIndex],limit=discardLimit(game);
   return <div className="table-players" data-count={seats.length}>{seats.map(p=>{
     const cards=Math.max(0,p.resourceCount-(held.players[p.id]||0)), progress=Math.max(0,p.devCardCount-(held.decks[p.id]||0)), points=scoreOf(game,p.id)-(p.id===game.me?held.cards.filter(card=>card==="victory").length:0), discard=game.pendingDiscards?.[p.id];
-    return <div className={`table-player ${p.id===active?.id?"current":""} ${p.id===game.me?"me":""}`} key={p.id} data-player={p.id} style={{"--player":p.color} as any}>
+    return <div className={`table-player ${p.id===active?.id?"current":""} ${p.id===game.me?"me":""} ${p.away?"away":""}`} key={p.id} data-player={p.id} style={{"--player":p.color} as any}>
       <span className="player-badge"><span className="avatar" style={{background:p.color}}>{p.name[0]}<i className={p.connected?"online":"offline"}/></span><b className="player-points" title={`${points} of ${game.settings.targetPoints} points`} aria-label={`${points} of ${game.settings.targetPoints} points`}>{points}</b></span>
-      <div className="player-info"><strong><span>{p.name}</span>{p.id===game.me&&<small>you</small>}</strong>
+      <div className="player-info"><strong><span>{p.name}</span>{p.id===game.me&&<small>you</small>}{p.away&&<small className="away-tag">Away</small>}</strong>
         {discard?<span className="player-discarding"><Layers/>Discarding {discard}</span>:<span className="player-stats">
           <i className={cards>limit?"stat risk":"stat"} title={cards>limit?`${cards} resource cards: a 7 costs half`:`${cards} resource cards`} aria-label={`${cards} resource cards`}><Layers/>{cards}</i>
           <i className="stat" title={`${progress} progress cards`} aria-label={`${progress} progress cards`}><Sparkles/>{progress}</i>
@@ -727,7 +731,7 @@ function TradeOffers({ game, act, onCounter, busy }: { game: PublicState; act: T
   return <div className="table-offers">{game.offers.map(o => {
     const left=o.createdAt+skew+OFFER_MS-now, from=find(o.from);
     if(left<=0||!from)return null;
-    const mine=o.from===game.me, asked=game.players.filter(p=>p.id!==o.from&&(o.target?p.id===o.target:true)), accepted=o.acceptedBy||[], rejected=o.rejectedBy||[];
+    const mine=o.from===game.me, asked=game.players.filter(p=>p.id!==o.from&&(!p.away||p.id===game.me)&&(o.target?p.id===o.target:true)), accepted=o.acceptedBy||[], rejected=o.rejectedBy||[];
     const forMe=!!me&&asked.some(p=>p.id===me.id), final=active?.id===game.me, yes=accepted.includes(game.me), no=rejected.includes(game.me);
     const missing=forMe?RESOURCES.filter(r=>me.resources[r]<o.receive[r]):[], open=trading&&!busy, choose=mine&&final;
     const title=mine?o.target?`You offer ${find(o.target)?.name}`:"Your offer":o.target&&!forMe?`${from.name} offers ${find(o.target)?.name}`:`${from.name} offers`;
@@ -946,6 +950,7 @@ function RulesPanel({ close, game }: {close: () => void; game: PublicState}) {
       <p>Share the room code to invite friends. Ownership transfers to another connected player when the owner leaves. A playing seat is retained so it can reconnect using the same browser.</p>
       <p>While reconnecting, game actions are locked until the last move is confirmed. Retry checks the connection; it does not repeat a purchase or build.</p>
       <p>{game.settings.turnTimer ? "The turn clock is " + game.settings.turnTimer + " seconds. Expired setup placements, rolls, raider moves, and discards are completed automatically; unused actions are skipped." : "Practice has no turn clock."} Disconnection is detected after roughly 90 seconds.</p>
+      <p>Someone who misses two turns in a row is marked away. Their pieces and cards stay, but they collect nothing new and each of their turns passes after {AWAY_SECONDS} seconds. Any play, or “I’m back”, brings them back at once.</p>
     </>},
     {id:"maps", icon:<Landmark/>, title:"Map sizes & house rules", content:<>
       <p>Sizes are recommendations, not restrictions. Cove has 19 land tiles; Island 24; Province 30; Realm 37; Dominion 44; Grand 52. All layouts are connected for roads: there are no ships or bridges.</p>

@@ -13,7 +13,9 @@ export const TURN_TIMERS = [60, 90, 120, 180], DEFAULT_TURN_TIMER = 90;
 export const RESOURCES: Resource[] = ["lumber", "brick", "grain", "wool", "ore"];
 export const COLORS = ["#f15b4a", "#40a6d9", "#f6bd45", "#7c5ce7", "#48ad77", "#ed7d31", "#d75fa7", "#708090"];
 export type Inventory = Record<Resource, number>;
-export type Player = { id: string; token: string; name: string; color: string; joinedAt: number; lastSeen: number; connected: boolean; resources: Inventory; devCards: string[]; newDevCards?: string[]; playedDev: boolean; army: number; victoryCards: number; roadsLeft: number; settlementsLeft: number; citiesLeft: number; pace?: { left: number; at: number } };
+export type Player = { id: string; token: string; name: string; color: string; joinedAt: number; lastSeen: number; connected: boolean; resources: Inventory; devCards: string[]; newDevCards?: string[]; playedDev: boolean; army: number; victoryCards: number; roadsLeft: number; settlementsLeft: number; citiesLeft: number; pace?: { left: number; at: number };
+  /** Turns in a row that ran out without a single play, and whether this turn has seen one. */ missed?: number; played?: boolean;
+  /** Set after `AWAY_AFTER` missed turns, and cleared by any play. */ away?: boolean };
 export type Vertex = { id: string; x: number; y: number; edges: string[]; tiles: string[] };
 export type Edge = { id: string; a: string; b: string };
 export type Tile = { id: string; q: number; r: number; x: number; y: number; terrain: Terrain; number: number | null; vertices: string[] };
@@ -31,7 +33,7 @@ export type Settings = { maxPlayers: number; mapSize: MapSize; mapStyle: MapStyl
 export type GameState = { code: string; ownerId: string; status: "lobby" | "playing" | "finished"; createdAt: number; updatedAt: number; players: Player[]; settings: Settings; board: Board | null; buildings: Building[]; roads: Road[]; robberTile: string | null; turnIndex: number; stage: "setup" | "roll" | "action" | "finished"; setupOrder: string[]; setupIndex: number; setupPending: "settlement" | "road"; lastSetupVertex: string | null; dice: [number, number] | null; mustMoveRobber: boolean; pendingDiscards?: Record<string, number>; resourceEvents?: ResourceEvent[]; freeRoads: number; turnStartedAt: number; bank: Inventory; devDeck: string[]; offers: TradeOffer[]; longestRoadOwner: string | null; largestArmyOwner: string | null; winnerId: string | null; processedActions?: { id: string; actor: string; payload: string; token?: string }[]; positionSince?: number; discardsSince?: number; removedTokens?: string[]; spectators?: Spectator[]; log: LogItem[] };
 /** Bookkeeping for room-protocol.ts and rooms.ts that never leaves the server. */
 const SERVER_ONLY = ["processedActions", "positionSince", "discardsSince", "removedTokens"] as const;
-export type PublicPlayer = Omit<Player, "token" | "pace"> & { resourceCount: number; devCardCount: number };
+export type PublicPlayer = Omit<Player, "token" | "pace" | "missed" | "played"> & { resourceCount: number; devCardCount: number };
 export type PublicState = Omit<GameState, "players" | "spectators" | typeof SERVER_ONLY[number]> & { players: PublicPlayer[]; me: string; acknowledgedActions?: string[]; revision: number; spectators?: { id: string; name: string }[]; /** The host's clock, so countdowns agree on every device. */ now?: number };
 
 const emptyInventory = (): Inventory => ({ lumber: 0, brick: 0, grain: 0, wool: 0, ore: 0 });
@@ -49,7 +51,7 @@ export function publicState(state: GameState, me: string, revision: number): Pub
   const visible={...state};for(const key of SERVER_ONLY)delete visible[key];
   return {...visible, acknowledgedActions:(state.processedActions || []).filter(action=>action.actor===me).map(action=>action.id),
     resourceEvents:(state.resourceEvents || []).filter(event=>event.playerId===me), devDeck:state.devDeck.map(()=>"hidden"),
-    players:state.players.map(({token:_token,pace:_pace,...p})=>({...p,resources:p.id===me?{...p.resources}:emptyInventory(),
+    players:state.players.map(({token:_token,pace:_pace,missed:_missed,played:_played,...p})=>({...p,resources:p.id===me?{...p.resources}:emptyInventory(),
       devCards:p.id===me?[...p.devCards]:[],newDevCards:p.id===me?[...(p.newDevCards || [])]:[],
       victoryCards:p.id===me || state.status==="finished"?p.victoryCards:0,
       resourceCount:sumInventory(p.resources),devCardCount:p.devCards.length+p.victoryCards})),
@@ -58,6 +60,30 @@ export function publicState(state: GameState, me: string, revision: number): Pub
 function log(text: string, playerId?: string, kind: "event" | "chat" = "event"): LogItem { return { id: crypto.randomUUID(), at: Date.now(), text, playerId, kind }; }
 function player(state: GameState, id: string) { const p = state.players.find(x => x.id === id); if (!p) throw new Error("Player not found"); return p; }
 function activePlayer(state: GameState) { return state.players[state.turnIndex]; }
+
+/**
+ * A player who lets two turns in a row run out is away. The table plays on: their turns pass after a few seconds,
+ * they collect nothing new, and sevens don't wait for them. Their pieces and cards stay, and any play brings them back.
+ */
+export const AWAY_AFTER = 2, AWAY_SECONDS = 10;
+const everyoneAway = (state: Pick<GameState | PublicState, "players">) => state.players.every(p => p.away);
+/** How long the current step may take. 0 means no clock: none was set, or everyone is away and the game waits. */
+export function turnSeconds(state: GameState | PublicState): number {
+  if (Object.keys(state.pendingDiscards || {}).length) return state.settings.turnTimer;
+  return everyoneAway(state) ? 0 : state.players[state.turnIndex]?.away ? AWAY_SECONDS : state.settings.turnTimer;
+}
+function madeAPlay(state: GameState, p: Player) {
+  if (p.away) {
+    if (everyoneAway(state)) state.turnStartedAt = Date.now(); // The game was waiting, so its clock starts again.
+    p.away = false; state.log.push(log(`${p.name} is back.`, p.id));
+  }
+  p.missed = 0; p.played = true;
+}
+function missedTurn(state: GameState, p: Player) {
+  if (p.away) return;
+  p.missed = (p.missed || 0) + 1;
+  if (p.missed >= AWAY_AFTER) { p.away = true; state.log.push(log(`${p.name} is away. The game plays on until they are back.`, p.id)); }
+}
 function assertTurn(state: GameState, id: string) { if (activePlayer(state)?.id !== id) throw new Error("It is not your turn"); }
 function vertex(state: GameState, id: string) { const v = state.board?.vertices.find(x => x.id === id); if (!v) throw new Error("Invalid board position"); return v; }
 function edge(state: GameState, id: string) { const e = state.board?.edges.find(x => x.id === id); if (!e) throw new Error("Invalid road position"); return e; }
@@ -101,11 +127,11 @@ export function legalSettlementVertices(state: GameState | PublicState, actor: s
 export function legalRoadEdges(state: GameState | PublicState, actor: string, setupVertex: string | null = state.stage === "setup" ? state.lastSetupVertex : null) { const p = state.players.find(x => x.id === actor); if (!p || !state.board || p.roadsLeft <= 0) return []; return state.board.edges.filter(e => !roadAt(state as GameState, e.id) && (setupVertex ? [e.a, e.b].includes(setupVertex) : canConnectRoad(state as GameState, p as Player, e.id))).map(e => e.id); }
 export function legalCityVertices(state: GameState | PublicState, actor: string) { return state.buildings.filter(b => b.owner === actor && b.kind === "settlement").map(b => b.vertex); }
 function placeRoad(state: GameState, p: Player, edgeId: string, free = false, setupVertex?: string | null) { const e = edge(state, edgeId); if (roadAt(state, edgeId)) throw new Error("That route is occupied"); if (setupVertex ? ![e.a, e.b].includes(setupVertex) : !canConnectRoad(state, p, edgeId)) throw new Error("Connect the road to your network"); if (p.roadsLeft <= 0) throw new Error("No road pieces left"); if (!free) pay(state, p, { lumber: 1, brick: 1 }); p.roadsLeft--; state.roads.push({ edge: edgeId, owner: p.id }); state.log.push(log(`${p.name} built a road.`, p.id)); }
-function advanceSetup(state: GameState) { state.setupIndex++; state.turnStartedAt=Date.now(); if (state.setupIndex >= state.setupOrder.length) { const first = state.setupOrder[0]; state.turnIndex = state.players.findIndex(p => p.id === first); state.stage = "roll"; state.dice = null; state.turnStartedAt = Date.now(); state.log.push(log("Founding is complete. Let the first voyage begin!")); } else { const next = state.setupOrder[state.setupIndex]; state.turnIndex = state.players.findIndex(p => p.id === next); state.setupPending = "settlement"; state.lastSetupVertex = null; } }
+function advanceSetup(state: GameState) { state.setupIndex++; state.turnStartedAt=Date.now(); if (state.setupIndex >= state.setupOrder.length) { const first = state.setupOrder[0]; state.turnIndex = state.players.findIndex(p => p.id === first); state.stage = "roll"; state.dice = null; state.turnStartedAt = Date.now(); state.log.push(log("Founding is complete. Let the first voyage begin!")); } else { const next = state.setupOrder[state.setupIndex]; state.turnIndex = state.players.findIndex(p => p.id === next); state.setupPending = "settlement"; state.lastSetupVertex = null; } activePlayer(state).played = false; }
 function production(state: GameState, total: number) {
   const gains = new Map(state.players.map(p=>[p.id,emptyInventory()]));
   for(const tile of state.board!.tiles.filter(t=>t.number===total && t.id!==state.robberTile && t.terrain!=="desert"))
-    for(const vid of tile.vertices) { const b=buildingAt(state,vid); if(b)gains.get(b.owner)![tile.terrain as Resource]+=b.kind==="city"?2:1; }
+    for(const vid of tile.vertices) { const b=buildingAt(state,vid); if(b && !player(state,b.owner).away)gains.get(b.owner)![tile.terrain as Resource]+=b.kind==="city"?2:1; }
   for(const r of RESOURCES) {
     const entitled=state.players.filter(p=>gains.get(p.id)![r]>0);
     const demand=entitled.reduce((sum,p)=>sum+gains.get(p.id)![r],0);
@@ -176,17 +202,18 @@ function discardResources(state: GameState, p: Player, input: unknown) {
 }
 function discardDisconnected(state: GameState) {
   for (const p of state.players) {
-    if (p.connected || !state.pendingDiscards?.[p.id]) continue;
+    if (p.connected && !p.away || !state.pendingDiscards?.[p.id]) continue;
     const cards = RESOURCES.flatMap(r => Array(p.resources[r]).fill(r)) as Resource[], selected = emptyInventory();
     for (let n = 0; n < state.pendingDiscards[p.id]; n++) { const index = Math.floor(Math.random()*cards.length); selected[cards.splice(index,1)[0]]++; }
     discardResources(state,p,selected);
   }
 }
-export function applyAction(state: GameState, actor: string, type: string, data: Record<string, any>) {
+/** `auto` is the clock acting for someone. It must not look as if they had played. */
+export function applyAction(state: GameState, actor: string, type: string, data: Record<string, any>, auto = false) {
   // Commit only a fully valid action: engine callers and preview get the same atomicity as the database.
   const next=structuredClone(state),before=captureResources(next);
   next.offers=openOffers(next.offers);
-  applyActionCore(next,actor,type,data || {});
+  applyActionCore(next,actor,type,data || {},auto);
   if(type!=="leave")recordResources(next,before,type);
   next.offers=next.offers.filter(o=>{
     const from=next.players.find(p=>p.id===o.from);
@@ -197,7 +224,7 @@ export function applyAction(state: GameState, actor: string, type: string, data:
   next.log=next.log.slice(-200);
   Object.assign(state,next);
 }
-function applyActionCore(state: GameState, actor: string, type: string, data: Record<string, any>) {
+function applyActionCore(state: GameState, actor: string, type: string, data: Record<string, any>, auto: boolean) {
   const watcher = state.spectators?.find(s => s.id === actor);
   if (watcher) {
     watcher.lastSeen = Date.now(); watcher.connected = true;
@@ -213,6 +240,8 @@ function applyActionCore(state: GameState, actor: string, type: string, data: Re
   if (type === "removePlayer") { removePlayer(state, actor, String(data.player)); return; }
   if (type === "start") { startGame(state, actor); return; }
   if (state.status !== "playing") throw new Error("The game is not active");
+  if (!auto) madeAPlay(state, p);
+  if (type === "back") return;
   if (type === "discard") { discardResources(state,p,data.cards); return; }
   if (Object.keys(state.pendingDiscards || {}).length) throw new Error("Waiting for all players to discard");
   if (state.stage === "setup") { assertTurn(state, actor); if (type === "buildSettlement" && state.setupPending === "settlement") { placeSettlement(state, p, String(data.vertex), true); state.lastSetupVertex = String(data.vertex); state.setupPending = "road"; } else if (type === "buildRoad" && state.setupPending === "road") { placeRoad(state, p, String(data.edge), true, state.lastSetupVertex); advanceSetup(state); } else throw new Error(`Place your ${state.setupPending} next`); updateAwards(state); return; }
@@ -297,7 +326,7 @@ function applyActionCore(state: GameState, actor: string, type: string, data: Re
     else if(card==="monopoly"){const r=data.resource as Resource;for(const other of state.players)if(other.id!==actor){p.resources[r]+=other.resources[r];other.resources[r]=0;}}
     state.log.push(log(`${p.name} played ${card.replaceAll("_"," ")}.`,p.id));
   }
-  else if (type === "endTurn") { ensureAction(state, actor); state.offers = []; p.playedDev = false; p.newDevCards=[]; state.freeRoads = 0; state.turnIndex = (state.turnIndex + 1) % state.players.length; state.stage = "roll"; state.dice = null; state.turnStartedAt = Date.now(); state.log.push(log(`${activePlayer(state).name}'s turn begins.`, activePlayer(state).id)); }
+  else if (type === "endTurn") { ensureAction(state, actor); state.offers = []; p.playedDev = false; p.newDevCards=[]; state.freeRoads = 0; state.turnIndex = (state.turnIndex + 1) % state.players.length; activePlayer(state).played = false; state.stage = "roll"; state.dice = null; state.turnStartedAt = Date.now(); state.log.push(log(`${activePlayer(state).name}'s turn begins.`, activePlayer(state).id)); }
   else throw new Error("Unknown action"); updateAwards(state);
 }
 function assertTrading(state: GameState) { if (state.stage !== "action" || state.mustMoveRobber) throw new Error("Trades happen after the roll and raider move"); }
@@ -339,7 +368,8 @@ export function advanceExpiredTurn(state: GameState, now=Date.now()):boolean {
 }
 function completeExpiredTurn(state: GameState, now:number):boolean {
   if(state.status!=="playing" || !state.board)return false;
-  const active=activePlayer(state),clockExpired=state.settings.turnTimer>0 && now-state.turnStartedAt>=state.settings.turnTimer*1000;
+  if(everyoneAway(state))return false;
+  const active=activePlayer(state),seconds=turnSeconds(state),clockExpired=seconds>0 && now-state.turnStartedAt>=seconds*1000;
   const absent=!active.connected && now-active.lastSeen>=90000 && now-state.turnStartedAt>=30000;
   if(!clockExpired&&!absent)return false;
   const pending=Object.keys(state.pendingDiscards || {});
@@ -348,7 +378,7 @@ function completeExpiredTurn(state: GameState, now:number):boolean {
     for(const id of pending){
       const p=player(state,id),pool=RESOURCES.flatMap(r=>Array(p.resources[r]).fill(r)) as Resource[],cards=emptyInventory();
       for(let n=0;n<state.pendingDiscards![id];n++){const r=pool.splice(Math.floor(Math.random()*pool.length),1)[0];cards[r]++;}
-      applyAction(state,id,"discard",{cards});
+      applyAction(state,id,"discard",{cards},true);
     }
     state.turnStartedAt=now;
     state.log.push(log("The discard clock expired; remaining selections were completed at random."));
@@ -359,28 +389,30 @@ function completeExpiredTurn(state: GameState, now:number):boolean {
     if(state.setupPending==="settlement"){
       // Inland first, so nobody comes back to a settlement that hardly produces.
       const spots=legalSettlementVertices(state,actor,true),vertex=spots.find(id=>state.board!.vertices.find(v=>v.id===id)!.tiles.length===3)||spots[0];if(!vertex)return false;
-      applyAction(state,actor,"buildSettlement",{vertex});
+      applyAction(state,actor,"buildSettlement",{vertex},true);
     }
     const edge=legalRoadEdges(state,actor)[0];if(!edge)return false;
-    applyAction(state,actor,"buildRoad",{edge});
+    applyAction(state,actor,"buildRoad",{edge},true);
   }else{
     state.freeRoads=0;
     const moveRaider=()=>{
       const tile=state.board!.tiles.find(t=>t.id!==state.robberTile)!;
       const victim=state.buildings.find(b=>tile.vertices.includes(b.vertex)&&b.owner!==actor&&sumInventory(player(state,b.owner).resources)>0&&(!state.settings.friendlyRobber||score(state,b.owner)-player(state,b.owner).victoryCards>2))?.owner;
-      applyAction(state,actor,"moveRobber",{tile:tile.id,victim});
+      applyAction(state,actor,"moveRobber",{tile:tile.id,victim},true);
     };
     if(state.mustMoveRobber)moveRaider();
     if(state.winnerId)return true;
-    if(state.stage==="roll")applyAction(state,actor,"roll",{});
+    if(state.stage==="roll")applyAction(state,actor,"roll",{},true);
     if(state.winnerId)return true;
     if(Object.keys(state.pendingDiscards || {}).length){state.turnStartedAt=now;return true;}
     if(state.mustMoveRobber)moveRaider();
-    if(!state.winnerId)applyAction(state,actor,"endTurn",{});
+    if(!state.winnerId)applyAction(state,actor,"endTurn",{},true);
   }
   // Automatic actions do not impersonate a reconnecting client.
   const seat=player(state,actor);seat.connected=active.connected;seat.lastSeen=active.lastSeen;
-  state.log.push(log(active.name+"'s expired turn was completed automatically."));
+  state.log.push(log(active.away?active.name+" is away. Their turn was passed.":active.name+"'s expired turn was completed automatically."));
+  // `active` is from before the clock acted: in the opening round the next turn can be the same player's.
+  if(!active.played)missedTurn(state,seat);
   state.log=state.log.slice(-200);
   return true;
 }

@@ -63,6 +63,7 @@
  .trade-panel{left:4px;right:4px;width:auto;bottom:calc(100% + 2px);max-height:calc(var(--sheet-height) - 222px);padding:8px}
  .trade-panel>header{margin-bottom:6px}.trade-row{grid-template-columns:48px minmax(0,1fr);gap:7px;padding:6px 7px}.trade-way{flex-direction:column;gap:1px;font-size:12px;text-align:center}.trade-panel>header .round-control{min-width:40px;min-height:36px;height:36px}.trade-card-row{gap:7px}.mini-resource-card{height:48px}.trade-panel .mini-resource-card{max-width:none}.take-back,.trade-rate.set{max-width:none}.trade-rate,.take-back{height:34px}.trade-rate.set{height:34px}.trade-panel .mini-resource-card .resource-glyph{width:27px;height:27px}
  .trade-bottom{flex-wrap:wrap;margin-top:8px}.trade-validation{flex:1 0 100%;min-height:2.5em}.trade-confirm{flex:1;justify-content:center;padding:0 8px}
+ .away-notice{top:auto;bottom:8px;min-width:min(330px,calc(100% - 16px));justify-content:space-between}.away-notice button{min-height:44px}
  .table-toast{top:calc(var(--app-top,0px) + env(safe-area-inset-top) + 112px);padding:6px 10px;font-size:13px}
  .connection-banner{top:calc(var(--app-top,0px) + 6px)}.connection-banner button{min-width:44px;min-height:44px}
 }

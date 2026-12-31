@@ -224,6 +224,12 @@ try{
   const coastal=(coastalStarts:boolean)=>renderToStaticMarkup(createElement(ui.Lobby,{game:{...game,status:"lobby",ownerId:game.me,settings:{...game.settings,coastalStarts}},act:async()=>true,leave:noop,setToast:noop})).match(/Coastal starts<\/span>.*?<\/label>/)![0];
   assert(!coastal(false).includes("checked")&&coastal(true).includes("checked"),"Coastal starts is a switch");
   assert(/24 land · 10 harbors<\/p>/.test(lobby)&&!/Flexible routes|Free starts inland/.test(lobby),"Landscapes are named, not described");
+  // Away: a tag for everyone, and a way back that only the player who is away sees.
+  const awayTable=(who:string)=>renderToStaticMarkup(createElement(ui.GameTable,{game:{...game,players:game.players.map((p:{id:string})=>p.id===who?{...p,away:true}:p)},act:async()=>true,busy:false,error:"",clearError:noop,leave:noop}));
+  const mineAway=awayTable(game.me),otherAway=awayTable(game.players.find((p:{id:string})=>p.id!==game.me).id);
+  assert(mineAway.includes("You are marked away")&&/<button>I(?:'|&#x27;)m back<\/button>/.test(mineAway));
+  assert(!otherAway.includes("You are marked away")&&(otherAway.match(/class="away-tag"/g)||[]).length===1);
+  assert(/\.away-notice\{position:absolute/.test(css),"The notice lies over the sea and moves nothing");
   const guide=renderToStaticMarkup(ui.RulesPanel({close:noop,game}).props.children);
   const seaGuide=renderToStaticMarkup(ui.RulesPanel({close:noop,game:{...game,settings:{...game.settings,coastalStarts:true}}}).props.children);
   assert(guide.includes("no coast or harbor starts")&&!seaGuide.includes("no coast or harbor starts")&&seaGuide.includes("Coastal starts are on"));

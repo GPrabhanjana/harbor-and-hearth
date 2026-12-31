@@ -12,7 +12,7 @@ const BURST = 40, PER_SECOND = 2;
  * Requests that stay valid when someone else acts first, because the rules re-check everything they
  * rely on. Any other request is a turn move, and must be based on the position the player was seeing.
  */
-const INDEPENDENT = new Set(["chat", "leave", "updateSettings", "start", "removePlayer", "discard", "offerTrade", "cancelTrade", "rejectTrade", "acceptTrade", "confirmTrade"]);
+const INDEPENDENT = new Set(["chat", "leave", "updateSettings", "start", "removePlayer", "discard", "offerTrade", "cancelTrade", "rejectTrade", "acceptTrade", "confirmTrade", "back"]);
 
 /** Everything that decides which turn moves are open. Presence, chat, ownership and offers are left out on purpose. */
 function position(s: GameState) {
