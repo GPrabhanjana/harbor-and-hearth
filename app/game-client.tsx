@@ -10,9 +10,9 @@ import {useBoardCamera} from "./use-board-camera";
 import {segmentDistance} from "@/lib/board-camera";
 import { changeTradeQuantity, tradeDraftState, bankDeal, CARD_STAGGER_MS } from "@/lib/ui-state";
 import { DICE_MS, SLIDE_MS } from "@/lib/motion";
-import { awardsBetween, type AwardChange } from "@/lib/sounds";
+import { awardsBetween, taps, type AwardChange } from "@/lib/sounds";
 import { useTableMotion, without, type Held } from "./table-motion";
-import { useSeaside, useSoundLevel, useSounds } from "./table-sound";
+import { playSound, useSeaside, useSoundLevel, useSounds } from "./table-sound";
 import { CardReveal, PROGRESS_CARDS, ProgressArt, ProgressFace } from "./progress-cards";
 import { HomeScene } from "./home-scene";
 import { TableLog } from "./table-log";
@@ -439,7 +439,7 @@ function Landing({ screen, setScreen, name, setName, joinCode, setJoinCode, crea
 
       {screen==="home"&&error&&<p className="menu-error" role="alert">{error}</p>}
     </section>
-    <footer className="title-footer" inert={screen!=="home"}><span>Built by <a href="https://gprabhanjana.netlify.app" target="_blank" rel="noopener noreferrer">prabhanjana</a></span></footer>
+    <footer className="title-footer" inert={screen!=="home"}><span>Built by <a href="https://gprabhanjana.netlify.app" target="_blank" rel="noopener noreferrer">prabhanjana</a></span><a href="/how-to-play/">How to play</a></footer>
     {screen === "join" && <div className="modal-backdrop"><section ref={dialog} className="welcome-card" role="dialog" aria-modal="true" aria-labelledby="welcome-title"><form onSubmit={event=>{event.preventDefault();if(!busy)void joinRoom();}}><button type="button" className="modal-x" onClick={()=>setScreen("home")} aria-label="Close"><X/></button><h2 id="welcome-title">Join room</h2><label>Your name<input name="playerName" autoFocus value={name} maxLength={20} autoComplete="nickname" onChange={e=>setName(e.target.value)} placeholder="Name"/></label><label>Six-character code<input className="code-input" value={joinCode} maxLength={6} onChange={e=>setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""))} placeholder="H3ARTH"/></label>{error&&<p className={watch?"form-note":"form-error"} role="alert">{error}</p>}<button className="primary full" disabled={busy} type="submit">{busy?"Connecting…":watch?"Watch game":"Join room"}{watch?<Eye/>:<ArrowRight/>}</button></form></section></div>}
   </main>;
 }
@@ -799,7 +799,7 @@ function BoardView({ board, game, onSelect, interactive, buildMode, lit = [], fr
     for(const id of legalRoads){const edge=board.edges.find(e=>e.id===id)!;choices.push({kind:"edge",id,distance:segmentDistance(point,vertices.get(edge.a)!,vertices.get(edge.b)!)});}
     for(const id of new Set([...legalSettlements,...legalCities])){const vertex=vertices.get(id)!;choices.push({kind:"vertex",id,distance:Math.hypot(point.x-vertex.x,point.y-vertex.y)});}
     const nearest=choices.filter(choice=>choice.distance<=radius).sort((a,b)=>a.distance-b.distance)[0];
-    if(nearest){event.preventDefault();event.stopPropagation();select(nearest.kind,nearest.id);}
+    if(nearest){event.preventDefault();event.stopPropagation();if(!taps(event.target as Element))playSound("press");select(nearest.kind,nearest.id);}
   };
   const harbors=board.ports.map(port=>{
     const e=board.edges.find(x=>x.id===port.edge)!,a=vertices.get(e.a)!,b=vertices.get(e.b)!,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;

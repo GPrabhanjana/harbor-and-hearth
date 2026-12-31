@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
-import { DEFAULT_VOLUME, FIRST_GULL_S, GULLS, NEXT_GULL_S, RANK, SEA, SOUNDS, TAKES, soundFile, type Sound } from "@/lib/sounds";
+import { DEFAULT_VOLUME, FIRST_GULL_S, GULLS, NEXT_GULL_S, NOTCH_MS, RANK, SEA, SOUNDS, TAKES, ratchet, soundFile, taps, type Sound } from "@/lib/sounds";
 
 const STORE = "harbor-sound", WAKE_MS = 600, DRAG_PX = 10;
 type Level = { volume: number; on: boolean };
@@ -66,40 +66,49 @@ function wake() {
   tide();
 }
 
-/** These answer for themselves: the dice, piece or card they set off is the sound. */
-const OWN_SOUND = "[data-own-sound]";
-/** Every click gives the same soft fingertip tap, unless it sets off a sound of its own. */
+/** Every button gives the same soft fingertip tap, unless it sets off a sound of its own. Sliders tick from notch to notch. Clicking anything else is silent. */
 export function useSounds() {
   useEffect(() => {
-    let from = { x: 0, y: 0 }, answered = false;
-    const silent = (target: Element | null) => !!target?.closest?.(OWN_SOUND) || !!target?.closest?.("button,input,select")?.matches(":disabled");
+    let from = { x: 0, y: 0 }, answered = false, ticks: ReturnType<typeof setTimeout>[] = [], ticked = 0;
+    const sliderAt = new WeakMap<HTMLInputElement, number>();
+    const slider = (target: EventTarget | null) => target instanceof HTMLInputElement && target.type === "range" ? target : null;
+    const hold = (event: Event) => { const input = slider(event.target); if (input) sliderAt.set(input, Number(input.value)); };
+    const slide = (event: Event) => {
+      const input = slider(event.target); if (!input) return;
+      touched = performance.now();
+      const to = Number(input.value), was = sliderAt.get(input) ?? to; sliderAt.set(input, to);
+      ticks.forEach(clearTimeout);
+      // A fast drag reports several moves at once. Ticks keep their distance, or they would blur into one.
+      const wait = Math.max(0, ticked + NOTCH_MS - touched);
+      ticks = ratchet(was, to, { min: Number(input.min), max: Number(input.max), step: Number(input.step) }).map(tick => setTimeout(() => { ticked = performance.now(); playSound("tick", tick.rate); }, wait + tick.at));
+    };
     const down = (event: PointerEvent) => {
-      from = { x: event.clientX, y: event.clientY }; answered = false;
+      from = { x: event.clientX, y: event.clientY }; answered = false; hold(event);
       const target = event.target as Element | null;
-      // A mouse press is answered at once. A finger may be starting a scroll, and the map or a slider a drag, so those wait for the click.
-      if (event.pointerType !== "mouse" || event.button !== 0 || target?.closest?.(".board-svg,input[type=range],[data-sound-toggle]")) return;
+      // A mouse press is answered at once. A finger may be starting a scroll, and the map a drag, so those wait for the click.
+      if (event.pointerType !== "mouse" || event.button !== 0 || target?.closest?.(".board-svg,[data-sound-toggle]")) return;
       wake(); answered = true;
-      if (!silent(target)) playSound("press");
+      if (taps(target)) playSound("press");
     };
     const click = (event: MouseEvent) => {
       wake();
       const target = event.target as Element | null, done = answered && event.detail > 0; answered = false;
-      // Moving the map is not a click, though letting go of a slider is. Key presses have no position.
-      const dragged = event.detail > 0 && Math.hypot(event.clientX - from.x, event.clientY - from.y) > DRAG_PX && !target?.closest?.("input");
-      if (!event.isTrusted || done || dragged || silent(target)) return;
+      // Moving the map is not a click. Key presses have no position.
+      const dragged = event.detail > 0 && Math.hypot(event.clientX - from.x, event.clientY - from.y) > DRAG_PX;
+      if (!event.isTrusted || done || dragged || !taps(target)) return;
       // Waiting a moment lets the speaker button take effect first.
       setTimeout(() => playSound("press"), 0);
     };
     const fetchAll = () => { if (audible()) for (const sound of SOUNDS) for (let take = 0; take < TAKES[sound]; take++) void load(soundFile(sound, take)); };
     const quiet = { capture: true, passive: true };
-    addEventListener("pointerdown", down, quiet); addEventListener("pointerup", wake, quiet); addEventListener("keydown", wake, quiet); addEventListener("click", click, quiet);
+    addEventListener("pointerdown", down, quiet); addEventListener("pointerup", wake, quiet); addEventListener("keydown", wake, quiet); addEventListener("click", click, quiet); addEventListener("focusin", hold, quiet); addEventListener("input", slide, quiet);
     if (document.readyState === "complete") fetchAll(); else addEventListener("load", fetchAll, { once: true });
     const stop = subscribe(fetchAll);
-    return () => { removeEventListener("pointerdown", down, quiet); removeEventListener("pointerup", wake, quiet); removeEventListener("keydown", wake, quiet); removeEventListener("click", click, quiet); removeEventListener("load", fetchAll); stop(); };
+    return () => { removeEventListener("pointerdown", down, quiet); removeEventListener("pointerup", wake, quiet); removeEventListener("keydown", wake, quiet); removeEventListener("click", click, quiet); removeEventListener("focusin", hold, quiet); removeEventListener("input", slide, quiet); ticks.forEach(clearTimeout); removeEventListener("load", fetchAll); stop(); };
   }, []);
 }
 
-export function playSound(sound: Sound) {
+export function playSound(sound: Sound, rate = 1) {
   const now = performance.now();
   if (!audible() || !context || !master) return;
   // Without a recent touch a sleeping device would save the sound up and play it late.
@@ -114,7 +123,7 @@ export function playSound(sound: Sound) {
   if (playing) { playing.gain.gain.setTargetAtTime(0, context.currentTime, .012); playing.source.stop(context.currentTime + .08); }
   const source = context.createBufferSource(), gain = context.createGain();
   source.buffer = buffer;
-  if (count > 1) { source.playbackRate.value = .97 + Math.random() * .06; gain.gain.value = .85 + Math.random() * .15; }
+  if (count > 1) { source.playbackRate.value = rate * (.97 + Math.random() * .06); gain.gain.value = .85 + Math.random() * .15; }
   source.connect(gain).connect(master); source.start();
   playing = { sound, source, gain, until: now + buffer.duration * 1000 };
   source.onended = () => { source.disconnect(); gain.disconnect(); if (playing?.source === source) playing = null; };

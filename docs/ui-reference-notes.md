@@ -102,6 +102,9 @@ The hand opens a place for a card only as the card sets off, and the other cards
 - Board Game Arena's "your turn" sound was loud enough that people muted everything, so it added a volume slider and a shorter, softer sound. Here a speaker button is on the home page, and a speaker and slider are in the game menu. (https://en.boardgamearena.com/news?id=399, https://colonist.featureupvote.com/suggestions/110141/volume-slider)
 - Sound is never the only sign of anything. (https://learn.microsoft.com/en-gb/gaming/accessibility/xbox-accessibility-guidelines/103)
 
+- Only something that works answers a click: buttons, links, switches, legal spots and harbors. The sea, plain tiles, panels, cards on show and text boxes are silent (`taps` in `lib/sounds.ts`).
+- Sliders sound like a ratchet: one short dry clack for each notch passed, slightly higher towards the top, never closer together than 34 ms.
+
 ## Award notices
 
 - Longest road and largest army show a small card in the top right corner for 4.5 seconds, saying who has it, why, and who lost it. Colonist first used a large animation in the middle, then moved it to the top right, made it 60% smaller and halved its time after players complained. (https://colonist.featureupvote.com/suggestions/103650/remove-longest-road-army-notification)
@@ -113,6 +116,14 @@ The hand opens a place for a card only as the card sets off, and the other cards
 - It is a finished render, not a live 3D scene. `art/island.py` models, lights and animates everything in Blender 4.2; the loop is 12 seconds. The page shows a still first, then a muted video. With reduced motion or data saver on, the still stays. (https://web.dev/learn/performance/video-performance, https://www.viget.com/articles/best-practices-for-background-videos)
 - To render again: `blender -b --factory-startup -P art/island.py -- wide <folder> anim 0 287 1 36`, then the same with `tall`, then `ffmpeg -framerate 24 -i <folder>/%04d.png -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -c:v libx264 -preset slow -crf 26 -tune animation -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -an public/home/island-wide.mp4`. The `.webp` stills are frame 0.
 - The final uses Cycles. Adding `1 eevee` to the end of the render command uses EEVEE, which is quicker for drafts; its water reflections are flatter and the white sails lose some shading.
+
+## Being found by search engines
+
+- `site.config.ts` holds the live address. Titles, official addresses, `robots.txt` and `sitemap.xml` all follow from it, so a new domain is a one-line change.
+- Room links (`?room=`) name the home page as the official address. Cloudflare marks the staging address `noindex` by itself.
+- `/how-to-play/` is plain HTML, because Google needs text and the game itself has little.
+- Others describe themselves as an "alternative" to Catan or "inspired by" it (https://colonist.io, https://www.chess.com/blog/jay/catan-alternative-landover). The guide does the same and says we are not affiliated. The name stays out of titles, since Catan's owner objects to it in sales headlines (https://www.catan.com/guidelines-dealing-intellectual-property-catan).
+- `public/home/share.jpg` (1200×630) is the preview in chats, and `public/home/table.webp` a picture of the practice table.
 
 ## Sources
 

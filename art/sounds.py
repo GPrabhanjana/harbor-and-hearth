@@ -52,6 +52,9 @@ for i, name in enumerate(("die-throw-1", "die-throw-4", "chip-lay-3"), 1): save(
 dice = soften(load("bsb/0581.mp3"), 110, 3000)
 for i, (at, seconds) in enumerate(((21.595, .72), (26.515, .56), (24.145, .52), (4.125, .5)), 1): save(f"dice-{i}", dice[int(at * RATE):int((at + seconds) * RATE)], -17, fade_out=.1)
 for i, name in enumerate(("wobble04", "wobble03"), 1): save(f"raider-{i}", clip(next(p.relative_to(SOURCE) for p in SOURCE.glob(f"wobble/**/{name}.ogg")), .65, high=3800), -18, fade_out=.2)
+# Sliders: single dry clacks from dice shaken in a cup, all alike, so that a row of them sounds like a ratchet.
+clacks = soften(load(card("dice-shake-3")), 260, 3400)
+for i, at in enumerate((.911, .996, 1.222, 1.343), 1): save(f"tick-{i}", clacks[int((at - .002) * RATE):int((at + .034) * RATE)], -18, .0005, .02)
 save("turn", clip(card("card-fan-1"), .7, high=3800), -20, fade_out=.1)
 save("offer", clip(card("card-shove-4"), .4, high=3800), -20, fade_out=.08)
 

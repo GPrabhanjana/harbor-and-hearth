@@ -5,15 +5,33 @@ import { PLACE_MS, cardsLeaveAt, type Moves } from "./motion.ts";
  * Real recordings of cards, dice, wood and water, cut by art/sounds.py. No music and no voices.
  * They stay short and quiet, and only follow something that also shows on the screen.
  */
-export type Sound = "press" | "card" | "spend" | "piece" | "dice" | "raider" | "turn" | "offer" | "award" | "win";
+export type Sound = "press" | "tick" | "card" | "spend" | "piece" | "dice" | "raider" | "turn" | "offer" | "award" | "win";
 
 /** Common sounds have several recordings, so the same one is never heard twice in a row. */
-export const TAKES: Record<Sound, number> = { press: 5, card: 4, spend: 4, piece: 3, dice: 4, raider: 2, turn: 1, offer: 1, award: 1, win: 1 };
+export const TAKES: Record<Sound, number> = { press: 5, tick: 4, card: 4, spend: 4, piece: 3, dice: 4, raider: 2, turn: 1, offer: 1, award: 1, win: 1 };
 export const SOUNDS = Object.keys(TAKES) as Sound[];
 export const soundFile = (sound: Sound, take = 0) => `/sounds/${sound}${TAKES[sound] > 1 ? `-${take + 1}` : ""}.mp3`;
 /** Only one of these sounds at a time. A more important one takes over; a less important one is left out. */
-export const RANK: Record<Sound, number> = { press: 0, card: 1, spend: 1, offer: 2, piece: 3, raider: 3, dice: 3, turn: 4, award: 5, win: 6 };
+export const RANK: Record<Sound, number> = { press: 0, tick: 0, card: 1, spend: 1, offer: 2, piece: 3, raider: 3, dice: 3, turn: 4, award: 5, win: 6 };
 export const DEFAULT_VOLUME = .5;
+/** Only these answer a click. Sliders tick as they move instead. The sea, plain tiles, cards on show, panels and text boxes stay silent. */
+export const PRESSABLE = 'button,a[href],select,summary,input[type="checkbox"],input[type="radio"],[role="button"]';
+export const OWN_SOUND = "[data-own-sound]";
+export const NOTCH_MS = 34;
+const MOST_NOTCHES = 6;
+/** The ticks of a slider that moves from one value to another: one for each notch it passes, a little higher towards the top. */
+export function ratchet(from: number, to: number, range: { min: number; max: number; step: number }) {
+  const step = range.step || 1, passed = Math.round(Math.abs(to - from) / step), count = Math.min(MOST_NOTCHES, passed);
+  return Array.from({ length: count }, (_, i) => {
+    const value = to - Math.sign(to - from) * step * (count - 1 - i);
+    return { at: i * NOTCH_MS, rate: .9 + .24 * (value - range.min) / (range.max - range.min || 1) };
+  });
+}
+/** Whether a click on this gives the soft tap: it must be something that works, and not set off a sound of its own. */
+export const taps = (target: Pick<Element, "closest"> | null | undefined) => {
+  const control = target?.closest?.(PRESSABLE);
+  return !!control && !control.matches(":disabled") && !target!.closest(OWN_SOUND);
+};
 
 /** The home page: a calm sea, and now and then a gull far off. */
 export const SEA = { file: "/sounds/sea.mp3", loopStart: .5, loopEnd: 40.5 };

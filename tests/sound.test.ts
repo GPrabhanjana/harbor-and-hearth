@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {existsSync,readFileSync,readdirSync,statSync} from "node:fs";
 import {applyAction,createPlayer,createRoom,publicState,startGame,validateSettings} from "../lib/game.ts";
 import {movesBetween} from "../lib/motion.ts";
-import {GULLS,NEXT_GULL_S,RANK,SEA,SOUNDS,TAKES,awardsBetween,cuesBetween,soundFile} from "../lib/sounds.ts";
+import {GULLS,NEXT_GULL_S,RANK,SEA,SOUNDS,TAKES,awardsBetween,cuesBetween,ratchet,soundFile,taps} from "../lib/sounds.ts";
 
 // Every sound is a real file that is served with the game, and nothing unused is shipped.
 const effects=SOUNDS.flatMap(sound=>Array.from({length:TAKES[sound]},(_,take)=>soundFile(sound,take))),files=[...effects,SEA.file,...GULLS];
@@ -12,7 +12,7 @@ assert(effects.reduce((n,file)=>n+statSync("public"+file).size,0)<150_000,"Table
 assert(files.reduce((n,file)=>n+statSync("public"+file).size,0)<900_000,"The sea stays a modest download");
 for(const often of ["press","card","spend","piece","dice"] as const)assert(TAKES[often]>=3,"Common sounds vary");
 assert(NEXT_GULL_S[0]>=20,"Gulls stay occasional");
-assert(SOUNDS.every(sound=>sound==="press"||RANK[sound]>RANK.press),"Every event comes before a click");
+assert(SOUNDS.every(sound=>sound==="press"||sound==="tick"||RANK[sound]>RANK.press),"Every event comes before a click");
 assert(RANK.win>RANK.award&&RANK.award>RANK.turn&&RANK.turn>RANK.piece&&RANK.piece>RANK.card);
 const credits=readFileSync("public/sounds/CREDITS.txt","utf8");for(const id of ["54-casino","piece-wobbles","s0581","s1427","s2115","s0266","s2573","CC0"])assert(credits.includes(id));
 
@@ -57,4 +57,13 @@ s.pendingDiscards={};assert.equal(step(()=>{s.pendingDiscards={a:5};}),"turn,,",
 s.pendingDiscards={};assert.equal(step(()=>{s.robberTile=s.board!.tiles.find(t=>t.id!==s.robberTile)!.id;}),"raider,raider,raider");
 assert.equal(step(()=>{s.status="finished";s.winnerId="b";s.longestRoadOwner="b";s.buildings.push({vertex:s.board!.vertices.at(-1)!.id,owner:"b",kind:"settlement"});}),"win,win,win","Winning comes before everything");
 assert.equal(step(()=>{}),",,","The ending plays once");
+// Only things that do something answer a click. Each element here is the selectors it matches, from itself outwards.
+const at=(...chain:string[][])=>({closest:(list:string)=>{const found=chain.find(own=>list.split(",").some(part=>own.includes(part)));return found?{matches:(q:string)=>found.includes(q)}:null;}}) as unknown as Element;
+const button=["button"],off=["button",":disabled"],own=["button","[data-own-sound]"],svg=["svg"],tile=["g"],spot=["g",'[role="button"]'];
+assert(taps(at(button))&&taps(at(svg,button))&&taps(at(["a[href]"]))&&taps(at(["summary"]))&&taps(at(["path"],spot)));
+const points={min:7,max:14,step:1};
+assert.deepEqual(ratchet(10,10,points),[]);assert.equal(ratchet(10,11,points).length,1,"One tick for each notch");
+assert.equal(ratchet(14,10,points).length,4);assert.equal(ratchet(0,100,{min:0,max:100,step:5}).length,6,"A long jump is a short run, not a rattle");
+assert(ratchet(7,14,points).every((t,i,all)=>!i||t.at>all[i-1].at&&t.rate>all[i-1].rate)&&ratchet(14,7,points).every((t,i,all)=>!i||t.rate<all[i-1].rate));
+for(const quiet of [at(tile,svg),at(["div"]),at(["input"]),at(["input",'input[type="range"]']),at(svg,off),at(svg,own),at(["g","[data-own-sound]",'[role="button"]']),null])assert(!taps(quiet));
 console.log("Recordings, credits, download size and sounds that take turns passed");

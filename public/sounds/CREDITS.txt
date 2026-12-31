@@ -1,7 +1,7 @@
 Every sound in the game is cut from a real recording. All are public domain (Creative Commons Zero, CC0).
 https://creativecommons.org/publicdomain/zero/1.0/
 
-Cards, pieces placed, your turn, trade offer
+Cards, pieces placed, sliders, your turn, trade offer
   "Casino Audio" by Kenney, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
 Raider
   "Boardgame piece wobbles", https://opengameart.org/content/boardgame-piece-wobbles
