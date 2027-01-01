@@ -46,6 +46,7 @@
 .title-content>.menu-error{position:fixed;z-index:5;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:min(460px,calc(100vw - 32px));margin:0;text-align:center}
 .title-sound{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));z-index:1}
 .title-footer{position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:13px;text-shadow:0 1px 3px #0a2c4a}
+.title-footer>a{margin-left:14px}
 .title-footer a{color:inherit;text-decoration:underline;text-underline-offset:3px;padding-block:8px}
 @media(min-width:1500px){.title-screen{padding-right:12vw}.game-title{margin-right:-6vw}}
 @media(max-width:800px){.title-screen{grid-template-columns:minmax(0,1fr) 300px;padding-inline:24px;column-gap:10px}}

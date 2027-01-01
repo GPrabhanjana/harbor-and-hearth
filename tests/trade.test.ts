@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import {applyAction,automaticDiscardLimit,createPlayer,createRoom,discardLimit,heartbeat,OFFER_MS,publicState,resolveSeven,startGame,validateSettings,RESOURCES,type GameState} from "../lib/game.ts";
+import {askedFor,nextOpenOffer,offerRole,offerWait} from "../lib/ui-state.ts";
+import {shiftTimes} from "../lib/room-host.ts";
+import {applyAction,automaticDiscardLimit,createPlayer,createRoom,discardLimit,heartbeat,OFFER_MS,OFFER_WAIT_MS,publicState,resolveSeven,startGame,validateSettings,RESOURCES,type GameState} from "../lib/game.ts";
 
 let clock=Date.now();Date.now=()=>clock;
 const cards=(n:number)=>({lumber:n,brick:n,grain:n,wool:n,ore:n});
@@ -49,6 +51,41 @@ s=table();applyAction(s,"p0","offerTrade",ask);offer=s.offers[0].id;
 clock+=OFFER_MS-1;s.players.forEach(p=>{p.lastSeen=clock;});assert.equal(heartbeat(s,"p1"),false);applyAction(s,"p1","acceptTrade",{offer});
 clock+=1;refused(s,"p0","confirmTrade",{offer,player:"p1"},/closed/i);
 assert.equal(heartbeat(s,"p1"),true);assert.equal(s.offers.length,0);
+
+// --- A short wait between one player's offers. It holds nobody else up, and a trade that goes through ends it.
+s=table();applyAction(s,"p0","offerTrade",ask);
+refused(s,"p0","offerTrade",{give:{wool:1},receive:{ore:1}},/another offer in 5 s/);applyAction(s,"p1","offerTrade",ask);
+applyAction(s,"p0","cancelTrade",{offer:s.offers.find(o=>o.from==="p0")!.id});clock+=OFFER_WAIT_MS-1;
+refused(s,"p0","offerTrade",ask,/another offer in 1 s/);assert.equal(Math.ceil(offerWait(publicState(s,"p0",1),0,clock)),1,"Withdrawing does not skip it, and the page counts the same");
+assert.equal(offerWait(publicState(s,"p0",1),60_000,clock+60_000),.001,"A clock a minute ahead still counts right");
+shiftTimes(s,1000);refused(s,"p0","offerTrade",ask,/in 2 s/);shiftTimes(s,-1000);
+clock+=1;applyAction(s,"p0","offerTrade",ask);offer=s.offers.find(o=>o.from==="p0")!.id;
+applyAction(s,"p2","acceptTrade",{offer});applyAction(s,"p0","confirmTrade",{offer,player:"p2"});applyAction(s,"p0","offerTrade",ask);
+
+// --- One offer is open at a time, however many there are, and it opens by itself only for someone who can act on it.
+s=table(8);const seen=(id:string)=>publicState(s,id,1),opens=(id:string,before:GameState["offers"],open:string|null=null,writing=false)=>nextOpenOffer(before,seen(id),open,writing);
+for(let i=1;i<8;i++)applyAction(s,"p"+i,"offerTrade",ask);
+const first=s.offers[0].id;assert.equal(s.offers.length,7);
+assert.equal(opens("p0",[]),first);assert.equal(opens("p1",[]),null,"Offers between others stay folded, and so does your own while someone else decides");
+assert.equal(opens("p0",s.offers.slice(0,6),first),first,"A new offer never replaces the one being read");
+assert.equal(opens("p0",s.offers),null,"One that was hidden stays hidden");assert.equal(opens("p0",[],null,true),null,"Nothing opens over a trade being written");
+s.players[0].resources.ore=0;assert.equal(opens("p0",[]),null);assert.equal(offerRole(seen("p0"),s.offers[0]),"short");assert.equal(offerRole(seen("p5"),s.offers[0]),"look");
+s.offers=[];applyAction(s,"p0","offerTrade",ask);offer=s.offers[0].id;let earlier=structuredClone(s.offers);
+assert.equal(opens("p0",[]),offer);assert.equal(offerRole(seen("p0"),s.offers[0]),"mine");assert.equal(offerRole(seen("p3"),s.offers[0]),"ask");
+applyAction(s,"p3","acceptTrade",{offer});assert.equal(opens("p0",earlier),offer,"A yes brings your hidden offer back");
+assert.deepEqual([offerRole(seen("p0"),s.offers[0]),offerRole(seen("p3"),s.offers[0])],["taken","yes"]);
+s.players[7].away=true;assert.equal(askedFor(seen("p0"),s.offers[0]).length,6);
+for(let i=1;i<7;i++)applyAction(s,"p"+i,"rejectTrade",{offer});
+assert.equal(opens("p0",s.offers,offer),null,"It folds away once everyone here has said no");assert.equal(offerRole(seen("p3"),s.offers[0]),"no");
+
+// --- Turns follow the order of the seats, from the founding round on, whoever starts.
+const starters=new Set<string>();
+for(let n=0;n<40;n++){
+  const g=createRoom("SEAT"+n,"P0","p0","t0",validateSettings({mapSize:"grand"}));for(let i=1;i<8;i++)g.players.push(createPlayer("p"+i,"t"+i,"P"+i,i));
+  startGame(g,"p0");const round=g.setupOrder.slice(0,8),at=g.players.findIndex(p=>p.id===round[0]);starters.add(round[0]);
+  assert.deepEqual(round,[...g.players.slice(at),...g.players.slice(0,at)].map(p=>p.id));assert.deepEqual(g.setupOrder.slice(8),[...round].reverse());
+}
+assert(starters.size>4,"The first player is still drawn");
 
 // --- The discard limit follows the number of players unless the owner sets one.
 assert.deepEqual([2,3,4,5,6,7,8].map(automaticDiscardLimit),[7,7,7,9,9,11,11]);

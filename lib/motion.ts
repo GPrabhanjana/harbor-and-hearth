@@ -63,7 +63,9 @@ export function movesBetween(prev: PublicState, next: PublicState): Moves {
   if (prev.code !== next.code || prev.createdAt !== next.createdAt || prev.revision >= next.revision || !prev.board || !next.board || next.status === "lobby") return moves;
   const built = new Map(prev.buildings.map(b => [b.vertex, b.kind])), roads = new Set(prev.roads.map(r => r.edge));
   moves.fresh = [...next.buildings.filter(b => built.get(b.vertex) !== b.kind).map(b => b.vertex), ...next.roads.filter(r => !roads.has(r.edge)).map(r => r.edge)];
-  moves.rolled = !!next.dice && (!prev.dice || prev.turnIndex !== next.turnIndex);
+  const thrown = next.lastRoll?.dice || next.dice;
+  // Counted, because a turn played by the clock rolls and ends in one step. Tables from before the count go by the turn.
+  moves.rolled = next.lastRoll ? next.lastRoll.count !== prev.lastRoll?.count : !!next.dice && (!prev.dice || prev.turnIndex !== next.turnIndex);
 
   const bank = none(); for (const r of RESOURCES) bank[r] = next.bank[r] - prev.bank[r];
   const counts = next.players.map(p => ({ id: p.id, change: p.resourceCount - (prev.players.find(old => old.id === p.id)?.resourceCount ?? p.resourceCount) }));
@@ -71,7 +73,7 @@ export function movesBetween(prev: PublicState, next: PublicState): Moves {
   const quietBank = RESOURCES.every(r => !bank[r]);
 
   if (moves.rolled) {
-    const sum = next.dice![0] + next.dice![1];
+    const sum = thrown![0] + thrown![1];
     if (sum === 7) return moves;
     const { tiles, flights } = harvest(prev, sum);
     moves.tiles = tiles;

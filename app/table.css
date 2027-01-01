@@ -113,8 +113,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .board-tools{position:absolute;left:12px;top:64px;z-index:5;display:flex;flex-direction:column;gap:6px}
 .board-tools button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:11px;background:#0d4f85a6;color:#fff;touch-action:manipulation}
 .board-tools button:hover:not(:disabled){background:#0d4f85}.board-tools button:disabled{opacity:.4}.board-tools svg{width:18px;height:18px}
-.board-confirm,.board-port-info{position:absolute;z-index:8;bottom:12px;left:12px;display:flex;align-items:center;gap:8px;padding:8px;background:var(--parchment);border:2px solid var(--edge);border-radius:14px;box-shadow:0 4px 0 var(--edge);max-width:calc(100% - 24px)}
-.board-confirm .primary{padding:4px 14px;min-height:48px;display:flex;align-items:center;gap:8px;white-space:nowrap}.board-confirm .primary span{display:flex;flex-direction:column;text-align:left}.board-confirm small{font-size:11px;font-weight:600}
+.board-port-info{position:absolute;z-index:8;bottom:12px;left:12px;display:flex;align-items:center;gap:8px;padding:8px;background:var(--parchment);border:2px solid var(--edge);border-radius:14px;box-shadow:0 4px 0 var(--edge);max-width:calc(100% - 24px)}
+.confirm-dock{position:absolute;z-index:3}.confirm-dock:empty{display:none}
+.board-confirm{height:100%;display:flex;align-items:center;gap:8px;padding:0 10px 0 12px;border-left:10px solid var(--me);background:#ffe77a;color:var(--ink);animation:take-in .18s ease-out}.board-confirm>span:first-child{flex:1;min-width:0;display:grid}.board-confirm b{font-size:15px;line-height:1.15}.board-confirm .turn-timer{margin:0}
+.board-confirm button{min-width:48px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;color:#fff;font-weight:900}.board-confirm .ribbon-yes{min-width:112px;border:2px solid var(--yes-dark);background:var(--yes);box-shadow:0 3px 0 var(--yes-dark)}.board-confirm .ribbon-no{border:2px solid var(--no-dark);background:var(--no);box-shadow:0 3px 0 var(--no-dark)}
+/* How many messages are waiting behind the chat button. */
+.social-toggle{position:relative}.chat-badge{position:absolute;right:-5px;top:-6px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;display:grid;place-items:center;border:2px solid #fff8e4;border-radius:10px;background:#d92f1c;color:#fff;font-size:12px;line-height:1;font-weight:900;box-shadow:0 1px 3px #0008;animation:badge-in .3s ease-out}@keyframes badge-in{0%{transform:scale(.3)}60%{transform:scale(1.25)}}
 .board-port-info{font-weight:700;line-height:1.35}.board-port-info>svg{flex:none;width:20px}
 
 /* Dice land just above the button that threw them. */
@@ -202,12 +206,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .bank-card svg{width:17px;height:17px}.bank-card b{font-size:13px;line-height:1.1;text-shadow:0 1px 1px #000a}
 /* One player per row, always with all four counts. Rows get shorter before the log does. */
 .table-players{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:hidden auto;padding:3px;margin:-3px;scrollbar-width:thin}
-.table-player{--gap:6px;display:flex;align-items:center;gap:10px;min-height:44px;padding:2px 8px;border:2px solid var(--edge);border-radius:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--player) 38%,var(--parchment)),var(--parchment) 55%);min-width:0;flex:0 1 60px}
+.table-player{position:relative;--gap:6px;display:flex;align-items:center;gap:10px;min-height:44px;padding:2px 8px;border:2px solid var(--edge);border-radius:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--player) 38%,var(--parchment)),var(--parchment) 55%);min-width:0;flex:0 1 60px}
 .table-players:is([data-count="7"],[data-count="8"]) .table-player{flex-basis:51px}
 .table-player.current{border-color:#fff;outline:3px solid var(--gold);outline-offset:-1px}
 .player-badge{position:relative;flex:none;width:42px;height:48px}.avatar{width:42px;height:42px;display:grid;place-items:center;border:3px solid #fff8e4;border-radius:50%;color:#fff;font-size:18px;font-weight:900;text-shadow:0 1px 2px #000a;box-shadow:0 0 0 1.5px #2b1808;position:relative;flex:none}
 .avatar i{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border:2px solid #fff;border-radius:50%}.avatar .online{background:#3cc34b}.avatar .offline{background:#8d8d8d}
 .player-points{position:absolute;left:50%;bottom:-3px;transform:translateX(-50%);min-width:30px;padding:0 6px;text-align:center;font-size:14px;line-height:18px;font-weight:900;color:#4a2a05;background:var(--gold);border:1.5px solid #4a2a05;border-radius:5px}
+/* The part only its owner knows about: points in their victory point cards. */
+.player-points i{font-style:normal;color:#5d3b87}
 .player-info{min-width:0;flex:1}.player-info strong{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:800}.player-info strong>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .player-info strong small{padding:0 6px;border-radius:6px;background:var(--ink);color:#fff3d0;font-size:10px;line-height:16px}
 .player-info strong .away-tag{flex:none;background:#8a4b00}.table-player.away .avatar{filter:grayscale(.85)}.table-player.away .player-stats{opacity:.6}
@@ -221,11 +227,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .player-discarding{display:flex;gap:5px;align-items:center;height:22px;margin-top:4px;font-size:12px;font-weight:800;color:#b3260f}.player-discarding svg{width:14px;height:14px}
 
 /* Offers sit over the sea, beside the players they come from. */
-.table-offers{position:absolute;right:12px;top:12px;z-index:7;display:grid;gap:8px;width:220px;max-height:calc(100% - 130px);overflow:hidden auto;padding-bottom:5px}
+.table-offers{position:absolute;right:12px;top:12px;z-index:7;display:grid;gap:8px;width:220px;max-height:calc(100% - 130px);overflow:hidden auto;scrollbar-width:thin;padding-bottom:5px}
 .table-offer{padding:8px 10px;border:2px solid var(--edge);border-left:9px solid var(--player);border-radius:13px;background:var(--parchment);box-shadow:0 4px 0 #17426b80;animation:offer-in .26s ease-out}
 .award-news{display:contents}.award-card{display:flex;align-items:center;gap:10px}.award-card div{display:grid;gap:1px;min-width:0}.award-card b{font-size:15px;overflow-wrap:anywhere}.award-card i{color:#8a4b00;font-style:normal;white-space:nowrap}.award-card small{font-size:12px;color:var(--ink-soft)}
 .award-mark{flex:none;width:34px;height:34px;display:grid;place-items:center;border:2px solid var(--edge);border-radius:50%;background:#ffd34d;color:var(--ink)}.award-mark svg{width:19px;height:19px}
-@keyframes offer-in{from{transform:translateX(110%)}}
+/* It can slide in under a finger that was after the map, so it takes no press until it has settled. */
+@keyframes offer-in{0%{transform:translateX(110%);pointer-events:none}99%{pointer-events:none}}
+/* The other offers: one line each, what comes and what goes. */
+.offer-row{display:flex;align-items:center;gap:4px;min-height:36px;padding:2px 7px 2px 6px;border:2px solid var(--edge);border-left:9px solid var(--player);border-radius:11px;background:var(--parchment);color:var(--ink);box-shadow:0 3px 0 #17426b80;animation:offer-in .26s ease-out}
+.offer-row .avatar{width:24px;height:24px;margin-right:2px;font-size:11px;border-width:2px}.offer-row>svg{flex:none;width:14px;height:14px;stroke-width:4}.offer-row>.get{color:var(--yes-dark)}.offer-row>.give{color:var(--no)}
+.offer-row .resource-bundle{flex-wrap:nowrap;gap:2px}.offer-row .resource-bundle i{height:22px;gap:1px;padding:0 3px 0 2px;border-width:1px}.offer-row .resource-bundle svg{width:13px;height:13px}.offer-row .resource-bundle b{font-size:12px}
+.row-mark{margin-left:auto;display:grid}.row-mark svg{width:16px;height:16px;stroke-width:4}.yes .row-mark,.taken .row-mark{color:#1f7a2f}.no .row-mark{color:var(--no)}
+.offer-row:is(.no,.look,.short){background:#e9dcc0}.offer-row:is(.no,.short) .resource-bundle{opacity:.6}.offer-row.taken{background:#dff0c4}
+@media(hover:hover){.offer-row:hover{filter:brightness(1.06)}}
+/* On phones: a mark on the player's own card, which becomes the button. */
+.seat-offer{position:absolute;inset:-1px;z-index:2;padding:0;border:0;border-radius:inherit;background:none;color:#fff}.seat-offer i{position:absolute;left:1px;top:50%;width:25px;height:25px;margin-top:-12.5px;display:grid;place-items:center;border:2px solid #fff8e4;border-radius:50%;background:var(--blue);box-shadow:0 0 0 1.5px #2b1808,0 2px 4px #0006;animation:take-in .22s ease-out}.seat-offer svg{width:14px;height:14px;stroke-width:3.5}
+.seat-offer.ask i,.seat-offer.taken i{background:#2f9a36}.seat-offer:is(.look,.short,.no) i{background:#6d6455}.seat-offer.yes i{background:#1f6b2c}
+.seat-offer:is(.ask,.taken){box-shadow:0 0 0 2px #6fe06a}.seat-offer[aria-expanded=true]{box-shadow:0 0 0 2.5px #fff}
 .table-offer header{display:flex;align-items:center;gap:7px;font-size:14px}.table-offer header b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.table-offer header .avatar{width:26px;height:26px;font-size:12px;border-width:2px}.table-offer header .round-control{width:30px;height:30px;padding:4px}
 .offer-line{display:grid;grid-template-columns:18px 58px 1fr;align-items:center;gap:4px;margin-top:6px}.offer-line>svg,.trade-way>svg{width:18px;height:18px;stroke-width:4}.offer-line small{font-size:12px;font-weight:700}
 .get>svg,.get .trade-way>svg{color:var(--yes-dark)}.give>svg,.give .trade-way>svg{color:var(--no)}
@@ -234,6 +252,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .table-offer{position:relative;overflow:hidden}.offer-time{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--player);transform:scaleX(var(--left));transform-origin:left;transition:transform .5s linear}
 .offer-clock{min-width:20px;text-align:right;font-size:12px;font-weight:800;color:var(--ink-soft);font-variant-numeric:tabular-nums}.offer-clock.low{color:#c3220f}
 .offer-take{width:100%;min-height:42px;margin-top:8px;padding:4px 10px 4px 6px;display:flex;align-items:center;gap:8px;border:2px solid var(--yes-dark);border-radius:9px;background:var(--yes);color:#fff;font-weight:800;font-size:13px;text-align:left;box-shadow:0 3px 0 var(--yes-dark);animation:take-in .22s ease-out}.offer-take span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.offer-take i{flex:none;width:26px;height:26px;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;font-style:normal;font-size:12px;text-shadow:0 1px 1px #000a}.offer-take svg{width:18px;height:18px;stroke-width:4}@keyframes take-in{from{opacity:0;transform:scale(.94)}}
+.offer-takers small{display:block;margin-top:7px;font-size:12px;font-weight:700}.offer-takers.many{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.offer-takers.many small{grid-column:1/-1;margin-bottom:-2px}.offer-takers.many .offer-take{margin:0;padding:0;justify-content:center;gap:3px}.offer-takers.many .offer-take i{width:22px;height:22px;font-size:11px;border-width:1.5px}.offer-takers.many .offer-take svg{width:14px;height:14px}
+.offer-withdraw{width:100%;min-height:36px;margin-top:9px;display:flex;align-items:center;justify-content:center;gap:5px;border:2px solid var(--edge);border-radius:9px;background:#f3dfb2;color:var(--ink);font-size:12px;font-weight:800}.offer-withdraw svg{width:15px;height:15px;stroke-width:3.5}
+.offer-wait{width:20px;text-align:center;font-variant-numeric:tabular-nums}
 .offer-waiting{display:block;margin-top:8px;font-size:12px;font-weight:700;color:#1f6b2c}
 .offer-actions [aria-pressed=true]{opacity:1;filter:none;box-shadow:inset 0 0 0 2px #fff;transform:translateY(2px)}
 .offer-actions .yes[aria-pressed=true]:disabled{background:var(--yes-dark);border-color:#1c4f13;color:#fff}

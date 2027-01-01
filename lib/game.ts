@@ -15,7 +15,8 @@ export const COLORS = ["#f15b4a", "#40a6d9", "#f6bd45", "#7c5ce7", "#48ad77", "#
 export type Inventory = Record<Resource, number>;
 export type Player = { id: string; token: string; name: string; color: string; joinedAt: number; lastSeen: number; connected: boolean; resources: Inventory; devCards: string[]; newDevCards?: string[]; playedDev: boolean; army: number; victoryCards: number; roadsLeft: number; settlementsLeft: number; citiesLeft: number; pace?: { left: number; at: number };
   /** Turns in a row that ran out without a single play, and whether this turn has seen one. */ missed?: number; played?: boolean;
-  /** Set after `AWAY_AFTER` missed turns, and cleared by any play. */ away?: boolean };
+  /** Set after `AWAY_AFTER` missed turns, and cleared by any play. */ away?: boolean;
+  /** When this player last made an offer, for the short wait before the next. */ offeredAt?: number };
 export type Vertex = { id: string; x: number; y: number; edges: string[]; tiles: string[] };
 export type Edge = { id: string; a: string; b: string };
 export type Tile = { id: string; q: number; r: number; x: number; y: number; terrain: Terrain; number: number | null; vertices: string[] };
@@ -30,7 +31,7 @@ export type LogItem = { id: string; at: number; kind: "event" | "chat"; text: st
 export type Spectator = { id: string; token: string; name: string; lastSeen: number; connected: boolean; pace?: { left: number; at: number } };
 export type ResourceEvent = { id: string; playerId: string; reason: string; changes: Inventory; progress?: number; at: number };
 export type Settings = { maxPlayers: number; mapSize: MapSize; mapStyle: MapStyle; mapShape?: MapShape; targetPoints: number; turnTimer: number; friendlyRobber: boolean; /** Lets the free starting settlements touch the sea and harbors. Off: they go inland. */ coastalStarts?: boolean; /** Cards you may hold when a 7 is rolled. 0 follows the number of players. */ discardLimit?: number };
-export type GameState = { code: string; ownerId: string; status: "lobby" | "playing" | "finished"; createdAt: number; updatedAt: number; players: Player[]; settings: Settings; board: Board | null; buildings: Building[]; roads: Road[]; robberTile: string | null; turnIndex: number; stage: "setup" | "roll" | "action" | "finished"; setupOrder: string[]; setupIndex: number; setupPending: "settlement" | "road"; lastSetupVertex: string | null; dice: [number, number] | null; mustMoveRobber: boolean; pendingDiscards?: Record<string, number>; resourceEvents?: ResourceEvent[]; freeRoads: number; turnStartedAt: number; bank: Inventory; devDeck: string[]; offers: TradeOffer[]; longestRoadOwner: string | null; largestArmyOwner: string | null; winnerId: string | null; processedActions?: { id: string; actor: string; payload: string; token?: string }[]; positionSince?: number; discardsSince?: number; removedTokens?: string[]; spectators?: Spectator[]; log: LogItem[] };
+export type GameState = { code: string; ownerId: string; status: "lobby" | "playing" | "finished"; createdAt: number; updatedAt: number; players: Player[]; settings: Settings; board: Board | null; buildings: Building[]; roads: Road[]; robberTile: string | null; turnIndex: number; stage: "setup" | "roll" | "action" | "finished"; setupOrder: string[]; setupIndex: number; setupPending: "settlement" | "road"; lastSetupVertex: string | null; dice: [number, number] | null; /** Outlives the turn, so a roll the clock makes and ends in one step is still seen. */ lastRoll?: { count: number; dice: [number, number] }; mustMoveRobber: boolean; pendingDiscards?: Record<string, number>; resourceEvents?: ResourceEvent[]; freeRoads: number; turnStartedAt: number; bank: Inventory; devDeck: string[]; offers: TradeOffer[]; longestRoadOwner: string | null; largestArmyOwner: string | null; winnerId: string | null; processedActions?: { id: string; actor: string; payload: string; token?: string }[]; positionSince?: number; discardsSince?: number; removedTokens?: string[]; spectators?: Spectator[]; log: LogItem[] };
 /** Bookkeeping for room-protocol.ts and rooms.ts that never leaves the server. */
 const SERVER_ONLY = ["processedActions", "positionSince", "discardsSince", "removedTokens"] as const;
 export type PublicPlayer = Omit<Player, "token" | "pace" | "missed" | "played"> & { resourceCount: number; devCardCount: number };
@@ -62,10 +63,10 @@ function player(state: GameState, id: string) { const p = state.players.find(x =
 function activePlayer(state: GameState) { return state.players[state.turnIndex]; }
 
 /**
- * A player who lets two turns in a row run out is away. The table plays on: their turns pass after a few seconds,
+ * A player who lets a turn run out without a single play is away. The table plays on: their turns pass after a few seconds,
  * they collect nothing new, and sevens don't wait for them. Their pieces and cards stay, and any play brings them back.
  */
-export const AWAY_AFTER = 2, AWAY_SECONDS = 10;
+export const AWAY_AFTER = 1, AWAY_SECONDS = 10;
 const everyoneAway = (state: Pick<GameState | PublicState, "players">) => state.players.every(p => p.away);
 /** How long the current step may take. 0 means no clock: none was set, or everyone is away and the game waits. */
 export function turnSeconds(state: GameState | PublicState): number {
@@ -105,11 +106,13 @@ export const discardLimit = (state: { settings: Settings; players: unknown[] }) 
 
 /** Offers stay up this long, so there is time to change your mind and for the active player to choose. */
 export const OFFER_MS = 60_000;
+/** The wait between two offers by the same player: too short to notice when correcting one, long enough to stop a flood. */
+export const OFFER_WAIT_MS = 5_000;
 export const openOffers = (offers: TradeOffer[], now = Date.now()) => offers.filter(offer => now - offer.createdAt < OFFER_MS);
 
 // Hex-corner graphs are bipartite: maximum independent set = vertices - maximum matching.
 // Count mutually non-adjacent starting corners, including space needed by later setup turns.
-export function startGame(state: GameState, actor: string) { if (state.ownerId !== actor) throw new Error("Only the room owner can start"); if (state.status !== "lobby") throw new Error("Game already started"); if (state.players.length < 2) throw new Error("At least 2 players are required"); state.settings = validateSettings(state.settings); const board = createBoard(state.settings.mapSize, state.code, state.settings.mapStyle || "balanced", state.settings.mapShape || "classic"); if (foundingCapacity(board, [], state.settings.coastalStarts) < state.players.length * 2) throw new Error(`This island has too few ${state.settings.coastalStarts ? "" : "inland "}starting spots for your crew. Choose a larger island or another shape.`); state.board = board; const supply=resourceSupply(state.players.length); state.bank=Object.fromEntries(RESOURCES.map(r=>[r,supply])) as Inventory; state.devDeck=shuffle(scaledProgressDeck(state.players.length),crypto.randomUUID()); state.robberTile = state.board.tiles.find(t => t.terrain === "desert")!.id; const order = shuffle(state.players.map(p => p.id), state.code + "order"); state.setupOrder = [...order, ...[...order].reverse()]; state.setupIndex = 0; state.setupPending = "settlement"; state.lastSetupVertex = null; state.status = "playing"; state.stage = "setup"; state.turnIndex = state.players.findIndex(p => p.id === order[0]); state.turnStartedAt = Date.now(); state.log.push(log(`${player(state, order[0]).name} begins the founding round.`)); }
+export function startGame(state: GameState, actor: string) { if (state.ownerId !== actor) throw new Error("Only the room owner can start"); if (state.status !== "lobby") throw new Error("Game already started"); if (state.players.length < 2) throw new Error("At least 2 players are required"); state.settings = validateSettings(state.settings); const board = createBoard(state.settings.mapSize, state.code, state.settings.mapStyle || "balanced", state.settings.mapShape || "classic"); if (foundingCapacity(board, [], state.settings.coastalStarts) < state.players.length * 2) throw new Error(`This island has too few ${state.settings.coastalStarts ? "" : "inland "}starting spots for your crew. Choose a larger island or another shape.`); state.board = board; const supply=resourceSupply(state.players.length); state.bank=Object.fromEntries(RESOURCES.map(r=>[r,supply])) as Inventory; state.devDeck=shuffle(scaledProgressDeck(state.players.length),crypto.randomUUID()); state.robberTile = state.board.tiles.find(t => t.terrain === "desert")!.id; const ids = state.players.map(p => p.id), first = ids.indexOf(shuffle(ids, state.code + "order")[0]), order = [...ids.slice(first), ...ids.slice(0, first)]; state.setupOrder = [...order, ...[...order].reverse()]; state.setupIndex = 0; state.setupPending = "settlement"; state.lastSetupVertex = null; state.status = "playing"; state.stage = "setup"; state.turnIndex = state.players.findIndex(p => p.id === order[0]); state.turnStartedAt = Date.now(); state.log.push(log(`${player(state, order[0]).name} begins the founding round.`)); }
 function validateSettlement(state: GameState, p: Player, vertexId: string, setup: boolean) {
   const v = vertex(state,vertexId), coastal = Boolean(state.settings.coastalStarts);
   if (setup && !coastal && v.tiles.length !== 3) throw new Error("Free starting settlements must be inland, where three land tiles meet");
@@ -140,7 +143,7 @@ function production(state: GameState, total: number) {
   }
   state.log.push(log(state.players.map(p=>`${p.name} +${sumInventory(gains.get(p.id)!)} cards`).join(" · ")));
 }
-function rollDice(state: GameState, p: Player) { const a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6); state.dice = [a, b]; state.stage = "action"; state.log.push(log(`${p.name} rolled ${a + b}.`, p.id)); if (a + b === 7) { resolveSeven(state); } else production(state, a + b); }
+function rollDice(state: GameState, p: Player) { const a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6); state.dice = [a, b]; state.lastRoll = { count: (state.lastRoll?.count || 0) + 1, dice: [a, b] }; state.stage = "action"; state.log.push(log(`${p.name} rolled ${a + b}.`, p.id)); if (a + b === 7) { resolveSeven(state); } else production(state, a + b); }
 function updateAwards(state: GameState) {
   const award=(scores:{id:string;n:number}[],minimum:number,holder:string|null)=>{
     const best=Math.max(...scores.map(s=>s.n));if(best<minimum)return null;
@@ -282,6 +285,9 @@ function applyActionCore(state: GameState, actor: string, type: string, data: Re
     if (actor !== active.id && target !== active.id) throw new Error(`Only ${active.name} can trade with you this turn`);
     if (target && !state.players.some(other => other.id === target && other.id !== actor)) throw new Error("Trade target not found");
     if (!sumInventory(give) || !sumInventory(receive) || !canPay(p, give) || RESOURCES.some(r => give[r] && receive[r])) throw new Error("Invalid trade offer");
+    const wait = (p.offeredAt || 0) + OFFER_WAIT_MS - Date.now();
+    if (wait > 0) throw new Error(`You can make another offer in ${Math.ceil(wait / 1000)} s`);
+    p.offeredAt = Date.now();
     state.offers = state.offers.filter(o => o.from !== actor);
     state.offers.push({ id: crypto.randomUUID(), from: actor, target, give, receive, createdAt: Date.now(), rejectedBy: [], acceptedBy: [] });
     state.log.push(log(target ? `${p.name} offered ${player(state, target).name} a trade.` : `${p.name} proposed a trade.`, p.id));
@@ -340,6 +346,7 @@ function completeTrade(state: GameState, offer: TradeOffer, partner: Player) {
   const from = player(state, offer.from);
   if (!canPay(from, offer.give) || !canPay(partner, offer.receive)) throw new Error("A trader no longer has those cards");
   for (const r of RESOURCES) { from.resources[r] += offer.receive[r] - offer.give[r]; partner.resources[r] += offer.give[r] - offer.receive[r]; }
+  delete from.offeredAt; // The wait is for offers nobody took.
   state.offers = state.offers.filter(o => o.id !== offer.id && o.from !== partner.id && o.from !== from.id);
   state.log.push(log(`${partner.name} accepted ${from.name}'s trade.`, partner.id));
 }

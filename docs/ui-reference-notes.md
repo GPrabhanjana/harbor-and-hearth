@@ -102,6 +102,9 @@ The hand opens a place for a card only as the card sets off, and the other cards
 - Board Game Arena's "your turn" sound was loud enough that people muted everything, so it added a volume slider and a shorter, softer sound. Here a speaker button is on the home page, and a speaker and slider are in the game menu. (https://en.boardgamearena.com/news?id=399, https://colonist.featureupvote.com/suggestions/110141/volume-slider)
 - Sound is never the only sign of anything. (https://learn.microsoft.com/en-gb/gaming/accessibility/xbox-accessibility-guidelines/103)
 
+- Only something that works answers a click: buttons, links, switches, legal spots and harbors. The sea, plain tiles, panels, cards on show and text boxes are silent (`taps` in `lib/sounds.ts`).
+- Sliders sound like a ratchet: one short dry clack for each notch passed, slightly higher towards the top, never closer together than 34 ms.
+
 ## Award notices
 
 - Longest road and largest army show a small card in the top right corner for 4.5 seconds, saying who has it, why, and who lost it. Colonist first used a large animation in the middle, then moved it to the top right, made it 60% smaller and halved its time after players complained. (https://colonist.featureupvote.com/suggestions/103650/remove-longest-road-army-notification)
@@ -113,6 +116,14 @@ The hand opens a place for a card only as the card sets off, and the other cards
 - It is a finished render, not a live 3D scene. `art/island.py` models, lights and animates everything in Blender 4.2; the loop is 12 seconds. The page shows a still first, then a muted video. With reduced motion or data saver on, the still stays. (https://web.dev/learn/performance/video-performance, https://www.viget.com/articles/best-practices-for-background-videos)
 - To render again: `blender -b --factory-startup -P art/island.py -- wide <folder> anim 0 287 1 36`, then the same with `tall`, then `ffmpeg -framerate 24 -i <folder>/%04d.png -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -c:v libx264 -preset slow -crf 26 -tune animation -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -an public/home/island-wide.mp4`. The `.webp` stills are frame 0.
 - The final uses Cycles. Adding `1 eevee` to the end of the render command uses EEVEE, which is quicker for drafts; its water reflections are flatter and the white sails lose some shading.
+
+## Being found by search engines
+
+- `site.config.ts` holds the live address. Titles, official addresses, `robots.txt` and `sitemap.xml` all follow from it, so a new domain is a one-line change.
+- Room links (`?room=`) name the home page as the official address. Cloudflare marks the staging address `noindex` by itself.
+- `/how-to-play/` is plain HTML, because Google needs text and the game itself has little.
+- Others describe themselves as an "alternative" to Catan or "inspired by" it (https://colonist.io, https://www.chess.com/blog/jay/catan-alternative-landover). The guide does the same and says we are not affiliated. The name stays out of titles, since Catan's owner objects to it in sales headlines (https://www.catan.com/guidelines-dealing-intellectual-property-catan).
+- `public/home/share.jpg` (1200×630) is the preview in chats, and `public/home/table.webp` a picture of the practice table.
 
 ## Sources
 
@@ -133,3 +144,29 @@ No artwork was copied from the reference games. Terrain and pieces are original 
 ## Netlify badge
 
 The badge is turned off. If it returns, `--badge-space` in `app/mobile.css` keeps controls clear of it.
+
+## Crowded tables and trade offers
+
+Checked on 31 December 2026 with eight players and seven offers. On a 375 × 740 phone the player list took 198 px, the sea had 249 px, and offers covered most of it.
+
+- Colonist met the same problem in its Rush mode: offers were everywhere, worst on phones. Letting players hide them was not enough, so answered offers go away at once and offers you cannot pay for are not shown (https://blog.colonist.io/colonist-rush-development/). The same post keeps refused offers in the normal game, because a no often means "not yet".
+- So one offer is open at a time. An answer folds it away, and it can be opened again to change your mind. Nothing opens by itself unless you can act on it, and never over an offer you are reading or a trade you are writing (`nextOpenOffer` in `lib/ui-state.ts`).
+- A player has at most one offer, so on phones it hangs on their card in the player list: a mark, and the card is the button. Any number of offers leaves the island clear. Wider screens show the other offers as one line each.
+- On phones players sit side by side, in one row or two, read left to right in order of turns.
+- `OFFER_WAIT_MS`: five seconds between one player's offers, kept by the host. No source gave a figure. Five is enough to stop a flood and short enough to correct a mistake. A trade that goes through ends the wait.
+- Turns follow the seats from a randomly drawn first player, in the founding round too. Before, the founding round had its own random order that matched no list on screen.
+- Points in your own victory point cards are written apart, "3+1". Others see 3. No published convention was found.
+- A turn played by the clock rolls and ends in one update. `lastRoll` outlives the turn, so that roll is still shown. Before, cards arrived while the dice kept showing an older number. The odds were fair all along: 40,000 rolls at each table size from two to eight players matched two fair dice (`tests/away.test.ts` keeps a shorter check).
+
+## Phones
+
+Checked on 31 December 2026: ten screens at 320 × 568, 360 × 640, 390 × 844 and 740 × 360, measured for tap size, text size and overflow.
+
+- The chat button counts messages from others since the chat was last open, up to 9+, and shows nothing at zero. Game events do not count. A number suits a count and a dot only says "something changed" (https://design.sis.gov.uk/components/badge); top right keeps the icon visible (https://ix.siemens.io/docs/components/badge/guide). The number is also in the button's label and is announced.
+- Reviews of Colonist's phone app complain of small buttons, trades that are easy to mistap and unreadable chat (https://apps.apple.com/us/app/colonist-io/id6444831129?see-all=reviews&platform=iphone, https://colonist.io/open-app). Text in the chat sheet is 15 px.
+- Confirming a spot happens in the turn banner, not on the map: main actions belong at the bottom centre (https://gamedesign.gg/articles/mobile-game-ux-design/), and a button over the map hides spots. The turn clock stays in the bar.
+- Buttons aim for 44 px, at least 40, against 44 pt from Apple and 48 dp from Google. Trade cards may be narrower on the smallest screens and sideways, above the 24 px floor (https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum).
+- Zoom out and Fit appear on phones only once the map is zoomed in.
+- Nothing that waits for an answer lies over the map. An open offer, a harbor's rate and the away notice take the turn banner's place, one at a time: confirming a spot first, then the harbor, away, the offer. The turn clock stays in all but the away notice. A reviewer of Colonist's app wrote that trades are too big and hide the map (https://apps.apple.com/us/app/colonist-io/id6444831129). No source shows an offer in a turn banner; that part is our own.
+- Short messages show over the bank counts, between the two buttons, not over the players.
+- On short phones the trade sheet fills exactly the space between the top row and the banner.
