@@ -23,6 +23,9 @@ assert.equal(titles.size,PAGES.length);assert.equal(descriptions.size,PAGES.leng
 assert(robots().includes(`Sitemap: ${SITE}/sitemap.xml`)&&!/Disallow: \/./.test(robots()));
 assert(statSync("public/home/share.jpg").size<300_000,"Chat apps skip heavy previews");
 
+// Without this tag Google stops treating the site as verified.
+assert(/<head>[\s\S]*<meta name="google-site-verification" content="72HXYSgEpz8M3ibACdrGOU8yblyjrTmd1m5FRCzK1Tg" \/>[\s\S]*<\/head>/.test(readFileSync("index.html","utf8")));
+
 // The game details are valid, and say what the game really offers.
 const data=JSON.parse(withSite(readFileSync("index.html","utf8")).match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]);
 const game=data["@graph"].find((item:{"@type":unknown})=>Array.isArray(item["@type"]));
